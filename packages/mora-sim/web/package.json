@@ -23,7 +23,7 @@
     "@mora-jp/sim": "file:../core"
   },
   "devDependencies": {
-    "typescript": "^5.7.2",
+    "typescript": "^7.1.2",
     "vite": "^6.0.7"
   }
 }
