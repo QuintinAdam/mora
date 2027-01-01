@@ -4,6 +4,8 @@
 
 Try it immediately in the browser at the **[Mora Sim Live Playground](https://quintinadam.github.io/mora/)**, or run it from the command line with `npx @mora-jp/sim`.
 
+> **Pre-publish note:** Before the first npm publish of `@mora-jp/sim`, run from source in `packages/mora-sim/core` (`node dist/cli.js ...`) or install from a [GitHub Release tarball](https://github.com/QuintinAdam/mora/releases).
+
 ## 1. FSRS-6 Reference Parity
 
 The clean-room TypeScript implementation of FSRS-6 is verified against **31** deterministic reference vectors in `spec/fsrs6_vectors.json` generated from `open-spaced-repetition/py-fsrs` 6.x, achieving **`max|ΔS| = 4.974e-14`**.

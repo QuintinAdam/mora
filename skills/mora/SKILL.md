@@ -15,7 +15,7 @@ description: Engineering guide for building Japanese language-learning, kana-gra
 | --- | --- | --- | --- | --- |
 | **`mora-kana`** | `mora-kana` (`Mora::Kana`, Ruby ≥ 3.2) | `@mora-jp/kana` (ESM + CJS + `.d.ts`) | — | Yes |
 | **`mora-speech`** | `mora-speech` (`Mora::Speech::Client`) | `@mora-jp/speech` (`MoraSpeechClient`) | FastAPI / `uv` / Python 3.12 (`mora-speech`) | SDKs: Yes |
-| **`mora-sim`** | — | `@mora-jp/sim` (engine + CLI) | `mora-sim` CLI & static Vite web playground | Core: minimal |
+| **`mora-sim`** | — | `@mora-jp/sim` (engine + CLI) | `mora-sim` CLI & static Vite web playground | Core: Yes (zero runtime dependencies) |
 | **FSRS-6 companion** | `rehearse-rails` (NOT `rehearse`) | — | — | Optional |
 
 > **Important gem name note:** On RubyGems, `rehearse` is an unrelated 2012 stage-play gem. Always reference **`rehearse-rails`** when integrating FSRS-6 in Rails.
@@ -41,7 +41,7 @@ Use `mora-kana` directly in-process—no network sidecar required.
 | `features(text)` | `features(text)` | `{ sokuon, yoon, long, dakuten, handakuten, n }` |
 | `chunks(text, max_mora: 2)` | `chunks(text, maxMora = 2)` | Pedagogical chunks avoiding orphan leading `っ`/`ん`/`ー` |
 | `analyze(text)` | `analyze(text)` | Full immutable summary object |
-| `confusables(unit, kind: :all)` | `confusables(unit, { kind })` | Filter `:visual`, `:voicing`, `:handakuten`, `:phonetic`, or `:all` |
+| `confusables(unit, kind: :all)` | `confusables(unit, kind = "all")` | Filter `:visual`, `:voicing`, `:handakuten`, `:phonetic`, or `:all` |
 | `distractors(word, count: 3, seed: nil)` | `distractors(word, { count, seed })` | Deterministic plausible multiple-choice distractors |
 
 ### Learner Diffing Contract
@@ -49,11 +49,11 @@ Use `mora-kana` directly in-process—no network sidecar required.
 ```ruby
 diff = Mora::Kana.diff(expected, actual, particles: [], allow_long_vowel_variants: true)
 diff.match?          # => true / false
-diff.mora_error_rate # => Float (0.0..1.0)
+diff.mora_error_rate # => Float (>= 0.0; insertions can exceed 1.0)
 diff.counts_by_kind  # => Hash{ kind => count }
 diff.ops             # => [{ op: "match"|"substitute"|"missing"|"extra", kind: ... }, ...]
 diff.to_h            # => JSON-serializable hash
-diff.to_html         # => Accessible <span class="mora-diff-op ..."> HTML
+diff.to_html         # => <span class="mora-diff"> wrapping accessible <span class="mora-diff-op ..."> spans
 ```
 
 **Canonical mistake taxonomy (`kind`):**
@@ -76,13 +76,15 @@ Single OpenAPI 3.1 contract (`spec/speech-v1.openapi.yaml`) served by Python 3.1
 | Endpoint | Purpose | Modes / Backends |
 | --- | --- | --- |
 | `GET /health` | Liveness, active engines, BYO dict entry count, TTS backend, cache stats | Always available |
-| `POST /v1/tokenize` | Tokenization, lemmas, POS, readings, aligned furigana spans `[{surface, reading, is_kanji}]`, optional `<ruby>` HTML | `sudachi` (default), `ginza`, `pyopenjtalk`, `mock` |
+| `POST /v1/tokenize` | Tokenization, lemmas, POS, readings, aligned furigana spans `[{surface, reading, is_kanji}]`, optional `<ruby>` HTML | `sudachi` (Docker default), `ginza`, `pyopenjtalk`, `mock` (Python default) |
 | `POST /v1/pitch/contour` | Accent class (`heiban` `0`, `atamadaka` `1`, `nakadaka` `2..N-1`, `odaka` `N`), `H`/`L` steps, accessible inline SVG | BYO TSV/CSV lookup + explicit caller nucleus override |
 | `POST /v1/tts` | Audio synthesis with SHA-256 disk/memory cache & optional `ffmpeg` `-16 LUFS` normalization | `voicevox`, `aivisspeech`, `mock` (pure-Python PCM/WAV) |
 
+> **Environment defaults:** Running the Python server directly defaults to `MORA_NLP_ENGINE=mock` (when `sudachipy` is not installed) and no disk TTS cache (`MORA_TTS_CACHE_DIR` unset). The Docker image defaults to `MORA_NLP_ENGINE=sudachi` and `MORA_TTS_CACHE_DIR=/var/cache/mora/tts` (`MORA_TTS_ENGINE=mock` in both).
+
 ### Thin Client SDKs
 
-- **Ruby:** `Mora::Speech::Client.new(base_url: ENV.fetch("MORA_SPEECH_URL", "http://localhost:8000"), timeout: 10)`
+- **Ruby:** `Mora::Speech::Client.new(base_url: ENV.fetch("MORA_SPEECH_URL", "http://localhost:8000"), open_timeout: 5, read_timeout: 30)`
   - Methods: `#health`, `#tokenize`, `#pitch_contour`, `#tts`
   - Uses stdlib `Net::HTTP` + `JSON` (zero runtime dependencies).
 - **TypeScript:** `MoraSpeechClient` using native `fetch` (zero runtime dependencies).

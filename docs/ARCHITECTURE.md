@@ -1,6 +1,6 @@
 # Mora Suite — Architecture & Package Boundary RFC
 
-> **Status:** Phase 0 RFC (Pending Sign-Off)  
+> **Status:** Implemented (`v0.1.0`)  
 > **Date:** 2027-01-01  
 > **License:** MIT (clean-room open source)  
 > **Author:** Quintin Adam (`QuintinAdam`)
@@ -85,11 +85,11 @@ All candidate package names and namespaces were checked live on **2027-01-01**:
 | **npm** | `mora-kana` / `mora-speech` / `mora-sim` | `404` | Available | Fallback if unscoped packages are preferred |
 | **PyPI** | `mora-speech` | `404` | Available | Recommended server package name |
 | **PyPI** | `mora-kana` / `mora-sim` | `404` | Available | Reserved |
-| **GitHub** | `github.com/QuintinAdam/mora` | `404` | Available | Recommended default repo (matches `QuintinAdam/chiren`) |
+| **GitHub** | `github.com/QuintinAdam/mora` | `404` | Available | Default repo under `QuintinAdam` |
 | **GitHub** | `github.com/mora-jp` (org) | `404` | Available | Alternative org option |
 | **GHCR** | `ghcr.io/quintinadam/mora-speech` | `401` | Available | Container registry target under `QuintinAdam` |
 
-> **Recommendation (pending sign-off):** Host the monorepo at `github.com/QuintinAdam/mora` with container image `ghcr.io/quintinadam/mora-speech` and GitHub Pages at `https://quintinadam.github.io/mora/`, matching the established `QuintinAdam/chiren` pattern. Claim the `@mora-jp` org on npmjs.com prior to the first npm release.
+> **Hosted targets:** Monorepo at `github.com/QuintinAdam/mora`, container image `ghcr.io/quintinadam/mora-speech`, and GitHub Pages at `https://quintinadam.github.io/mora/`. Claim the `@mora-jp` org on npmjs.com prior to the first npm release.
 
 ---
 
@@ -109,7 +109,7 @@ mora/
 │       ├── core/                  # @mora-jp/sim package.json (engine + CLI bin `mora-sim`)
 │       └── web/                   # Vite + TS static interactive playground (GitHub Pages)
 ├── spec/
-│   ├── kana_cases.yaml            # 200+ cross-language mora/kana/romaji/diff/confusable vectors
+│   ├── kana_cases.yaml            # 300+ cross-language mora/kana/romaji/diff/confusable vectors
 │   ├── speech-v1.openapi.yaml     # OpenAPI 3.1 contract for mora-speech
 │   └── fsrs6_vectors.json         # Deterministic FSRS-6 numerical parity vectors (vs py-fsrs)
 ├── templates/
@@ -189,7 +189,7 @@ result = Mora::Kana.diff(expected, actual, particles: [], allow_long_vowel_varia
 
 ### 4.4 Cross-Language Parity Contract
 
-Both `packages/mora-kana/ruby` (Minitest) and `packages/mora-kana/ts` (Vitest) execute against the single shared fixture suite `spec/kana_cases.yaml` containing **200+ vectors** covering segmentation, loanword combos, script conversion, Hepburn romaji, long vowels, learner diffs, error taxonomies, and confusables.
+Both `packages/mora-kana/ruby` (Minitest) and `packages/mora-kana/ts` (Vitest) execute against the single shared fixture suite `spec/kana_cases.yaml` containing **300+ vectors** covering segmentation, loanword combos, script conversion, Hepburn romaji, long vowels, learner diffs, error taxonomies, and confusables.
 
 ---
 
@@ -213,7 +213,7 @@ A lightweight, containerized **Python 3.12 / FastAPI / `uv`** sidecar exposing o
   - 2-column format: `reading\taccent_nucleus` (e.g., `はし\t1`)
   - 3-column format: `surface\treading\taccent_nucleus` (e.g., `箸\tはし\t1`)
 - Multiple comma-separated or alternate nuclei (e.g., `1,0`) are preserved as `alts`.
-- A tiny (~15-entry) synthetic public-domain fixture lives strictly in `tests/fixtures/` for CI smoke testing and BYO loader docs.
+- A tiny (18-entry) synthetic public-domain fixture lives strictly in `tests/fixtures/` for CI smoke testing and BYO loader docs.
 
 ### 5.3 Accessible SVG Pitch-Accent Renderer
 
@@ -241,7 +241,7 @@ Curriculum and spaced-repetition workload simulator built in TypeScript (`@mora-
 ### 6.1 Simulation Engine (`packages/mora-sim/core`)
 
 - **Schedulers:**
-  - **FSRS-6 (21-parameter):** Exact clean-room port of the published FSRS-6 algorithm (default 21 weights matching `py-fsrs` 6.x and `chiren/core/srs.blood`), accepting custom 21-parameter weight arrays exported from `rehearse` / `rehearse-rails`.
+  - **FSRS-6 (21-parameter):** Exact clean-room port of the published FSRS-6 21-parameter algorithm (default 21 weights matching `open-spaced-repetition/py-fsrs` 6.x), accepting custom 21-parameter weight arrays exported from `rehearse` / `rehearse-rails`.
   - **SM-2:** Classic SuperMemo-2 ease-factor baseline.
   - **Leitner:** 5-box fixed-interval progression baseline (`1, 2, 4, 8, 16` days).
 - **Determinism:** Seeded PRNG (`mulberry32`) so identical inputs produce bit-identical runs across CLI, CI, and browser.

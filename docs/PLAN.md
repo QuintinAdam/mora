@@ -2,16 +2,18 @@
 
 This document tracks the phased build, verification, and launch roadmap for **Mora** (`mora-kana`, `mora-speech`, `mora-sim`).
 
+> **Status (`v0.1.0`):** Phases 0–3 are implemented in the repository (`mora-kana`, `mora-speech`, `mora-sim`, templates, skill pack, docs, media, wiki, and CI/CD workflows). Remaining post-`v0.1.0` tasks include first public registry publishes (RubyGems, npm `@mora-jp/*`, PyPI, GHCR) and optional SHA-pinning of GitHub Actions.
+
 ---
 
-## Phase 0 — Architecture, Branding & Package Boundary RFC *(Current — Pending Sign-Off)*
+## Phase 0 — Architecture, Branding & Package Boundary RFC *(Completed — v0.1.0 Shipped)*
 
 - [x] Verify registry availability across RubyGems, npm (`@mora-jp/*`), PyPI, GitHub, and GHCR.
-- [x] Initialize clean monorepo `/Users/quintin/Code/mora` on branch `main`.
+- [x] Initialize clean monorepo `mora` on branch `main`.
 - [x] Write [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md).
 - [x] Write [`docs/BRAND_GUIDE.md`](./BRAND_GUIDE.md).
 - [x] Write [`docs/PLAN.md`](./PLAN.md).
-- [ ] **User sign-off gate:** Confirm GitHub target (`QuintinAdam/mora` vs. `mora-jp` org), package names (`@mora-jp/*` on npm, `mora-*` on RubyGems/PyPI), and Phase 1 launch.
+- [x] **Targets confirmed:** GitHub `QuintinAdam/mora`, package names (`@mora-jp/*` on npm, `mora-*` on RubyGems/PyPI), and `v0.1.0` build complete.
 
 ---
 
@@ -20,7 +22,7 @@ This document tracks the phased build, verification, and launch roadmap for **Mo
 Launch four focused child sessions in parallel once Phase 0 is approved:
 
 ### 1A — `mora-kana` (Ruby Gem + TypeScript Package + Shared Fixture Suite)
-- Author `spec/kana_cases.yaml` with **200+ clean-room linguistic vectors** (mora segmentation, loanword combos like `ティ`/`ファ`/`ウェ`, sokuon/hatsuon/chouon, script conversion, Hepburn romaji, long-vowel boundary rules, unit-by-unit learner diffing, and confusable tables).
+- Author `spec/kana_cases.yaml` with **300+ clean-room linguistic vectors** (mora segmentation, loanword combos like `ティ`/`ファ`/`ウェ`, sokuon/hatsuon/chouon, script conversion, Hepburn romaji, long-vowel boundary rules, unit-by-unit learner diffing, and confusable tables).
 - Implement zero-dependency Ruby gem under `packages/mora-kana/ruby/` (`mora-kana.gemspec`, `lib/mora/kana*.rb`, Minitest suite).
 - Implement zero-dependency TypeScript package under `packages/mora-kana/ts/` (`@mora-jp/kana`, ESM + CJS + `.d.ts`, Vitest suite).
 - **Verification:**
@@ -74,7 +76,7 @@ Launch four focused child sessions in parallel once Phase 0 is approved:
 
 ### 2B — Independent Clean-Room, License & Security Audit
 - Scan entire repo for forbidden/licensed datasets (`kanjium`, `JMdict`, `EDRDG`, `.env`, audio model weights, personal data).
-- Confirm zero leakage from `kikuren` or unrelated projects.
+- Confirm zero leakage from unrelated private projects or internal paths.
 - Check SPDX license headers, dependency licenses, and accuracy of `THIRD_PARTY_NOTICES.md`.
 - Validate workflow permissions (least privilege, pinned actions where appropriate).
 

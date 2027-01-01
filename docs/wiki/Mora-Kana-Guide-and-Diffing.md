@@ -1,6 +1,6 @@
 # Mora Kana Guide and Diffing
 
-`mora-kana` is implemented identically in **Ruby** (`Mora::Kana`, zero runtime deps) and **TypeScript** (`@mora-jp/kana`, zero runtime deps). Every behavioral invariant is verified against **308** shared vectors in `spec/kana_cases.yaml`.
+`mora-kana` is implemented identically in **Ruby** (`Mora::Kana`, zero runtime deps) and **TypeScript** (`@mora-jp/kana`, zero runtime deps). Every behavioral invariant is verified against **326** shared vectors in `spec/kana_cases.yaml`.
 
 ## 1. Mora Segmentation
 
@@ -56,7 +56,7 @@ moraCount("がっこう"); // 4
 
 ### Accessible HTML Output
 
-`to_html` / `toHtml` outputs `<span class="mora-diff-op ...">` elements annotated with `data-op`, `data-kind`, `data-expected`, and `aria-label` so UIs never rely on color alone. Pair with the Washi Light / Sumi Dark styles in `templates/rails-rehearse-mora/app/assets/stylesheets/mora_diff.css` (dotted/double/wavy underlines, `[ ]` missing marker, strikethrough extra marker).
+`to_html` / `toHtml` outputs an outer `<span class="mora-diff">` wrapper containing `<span class="mora-diff-op ...">` elements annotated with `data-op`, `data-kind`, `data-expected`, and `aria-label` so UIs never rely on color alone. Pair with the Washi Light / Sumi Dark styles in `templates/rails-rehearse-mora/app/assets/stylesheets/mora_diff.css` (dotted/double/wavy underlines, `[ ]` missing marker, strikethrough extra marker).
 
 ## 5. Confusables & Deterministic Distractors
 

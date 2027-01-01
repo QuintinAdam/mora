@@ -6,7 +6,7 @@ Welcome to the official documentation wiki for the **Mora Suite** — clean-room
 
 | Package | Registries | Contract | Highlights |
 | --- | --- | --- | --- |
-| **`mora-kana`** | RubyGems `mora-kana` · npm `@mora-jp/kana` | `spec/kana_cases.yaml` (**308** vectors) | Zero-dependency mora segmentation, Modified Hepburn romaji, Needleman–Wunsch learner diffing, accessible HTML, deterministic distractors |
+| **`mora-kana`** | RubyGems `mora-kana` · npm `@mora-jp/kana` | `spec/kana_cases.yaml` (**326** vectors) | Zero-dependency mora segmentation, Modified Hepburn romaji, Needleman–Wunsch learner diffing, accessible HTML, deterministic distractors |
 | **`mora-speech`** | PyPI `mora-speech` · GHCR `ghcr.io/quintinadam/mora-speech` · RubyGems `mora-speech` · npm `@mora-jp/speech` | `spec/speech-v1.openapi.yaml` (OpenAPI 3.1) | FastAPI sidecar with Sudachi/mock NLP, BYO TSV/CSV accent lookup, themeable SVG pitch contours, SHA-256 cached TTS |
 | **`mora-sim`** | npm `@mora-jp/sim` · [Live Web Playground](https://quintinadam.github.io/mora/) | `spec/fsrs6_vectors.json` (**31** vectors, `max\|ΔS\| = 4.974e-14`) | Deterministic FSRS-6 (21-param), SM-2, and Leitner DAG simulator & CLI |
 

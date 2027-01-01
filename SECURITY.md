@@ -6,7 +6,7 @@ The **Mora Suite** is built with minimal dependencies, zero telemetry, and stric
 
 - **Zero runtime dependencies** in `mora-kana` (Ruby & TypeScript), `mora-speech` client SDKs (Ruby & TypeScript), and `@mora-jp/sim` core.
 - **Static, zero-backend playground:** The [Mora Sim Web Playground](https://quintinadam.github.io/mora/) runs 100% client-side in the browser with no accounts, analytics, or external API calls.
-- **Local-first `mora-speech` sidecar:** Runs as a non-root user (`uid 1001`) inside Docker with `MORA_NLP_ENGINE=sudachi` (or `mock`) and `MORA_TTS_ENGINE=mock` by default. CORS origins are disabled unless explicitly configured via `MORA_CORS_ORIGINS`.
+- **Local-first `mora-speech` sidecar:** Runs as a non-root user (`uid 1001`) inside Docker with `MORA_NLP_ENGINE=sudachi` (or `mock`) and `MORA_TTS_ENGINE=mock` by default. CORS origins default to empty everywhere (server and Docker Compose) and are opt-in via `MORA_CORS_ORIGINS`.
 - **Clean-room BYO data:** No licensed corpora, API keys, or neural voice weights are bundled. User-supplied accent dictionaries are mounted read-only via `MORA_ACCENT_DICT_PATH`.
 - **Automated hardening:** Every commit is checked by CI, CodeQL (`javascript-typescript`, `python`, `ruby`), OpenSSF Scorecard, and Dependabot.
 

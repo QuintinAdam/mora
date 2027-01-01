@@ -25,6 +25,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.tag || github.ref }}
           persist-credentials: false
 
       - name: Set up Ruby
@@ -47,6 +48,58 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "packages/mora-speech/server/uv.lock"
+
+      - name: Verify release tag matches package versions
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "Expected release tag matching vX.Y.Z, got: $TAG" >&2
+            exit 1
+          fi
+          expected="${BASH_REMATCH[1]}"
+
+          python3 - "$expected" <<'PY'
+          import json
+          import pathlib
+          import sys
+          import tomllib
+
+          expected = sys.argv[1]
+          errors: list[str] = []
+
+          for pkg_path in (
+              "packages/mora-kana/ts/package.json",
+              "packages/mora-speech/ts/package.json",
+              "packages/mora-sim/core/package.json",
+              "packages/mora-sim/web/package.json",
+          ):
+              actual = json.loads(pathlib.Path(pkg_path).read_text())["version"]
+              if actual != expected:
+                  errors.append(f"{pkg_path}: {actual} != {expected}")
+
+          pyproject_path = pathlib.Path("packages/mora-speech/server/pyproject.toml")
+          actual_py = tomllib.loads(pyproject_path.read_text())["project"]["version"]
+          if actual_py != expected:
+              errors.append(f"{pyproject_path}: {actual_py} != {expected}")
+
+          if errors:
+              print("Version mismatch detected:\n" + "\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f"All JSON/TOML package versions match {expected}")
+          PY
+
+          for gemspec in \
+            packages/mora-kana/ruby/mora-kana.gemspec \
+            packages/mora-speech/ruby/mora-speech.gemspec; do
+            actual_gem=$(ruby -e 'spec = Gem::Specification.load(ARGV[0]); abort("failed to load #{ARGV[0]}") unless spec; puts spec.version' "$gemspec")
+            if [[ "$actual_gem" != "$expected" ]]; then
+              echo "$gemspec: $actual_gem != $expected" >&2
+              exit 1
+            fi
+          done
+          echo "All gemspec versions match $expected"
 
       - name: Build release artifacts
         run: |
@@ -82,7 +135,7 @@ jobs:
           # 4. Checksums
           (
             cd release_dist
-            sha256sum *.gem *.tgz *.whl *.tar.gz > SHA256SUMS.txt
+            sha256sum ./*.gem ./*.tgz ./*.whl ./*.tar.gz > SHA256SUMS.txt
           )
           ls -lh release_dist/
 
@@ -135,6 +188,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.tag || github.ref }}
           persist-credentials: false
 
       - name: Set up Docker Buildx

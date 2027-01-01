@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 #### Suite & Contracts (`spec/`)
 - Initial clean-room monorepo layout with independently publishable Ruby, TypeScript, and Python packages under MIT license.
-- `spec/kana_cases.yaml`: **308** cross-language parity vectors covering segmentation, mora counting, script conversion, Modified Hepburn romaji, long-vowel morpheme rules, feature flags, pedagogical chunks, Needleman–Wunsch learner diffing, confusables, and deterministic distractors.
+- `spec/kana_cases.yaml`: **326** cross-language parity vectors covering segmentation, mora counting, script conversion, Modified Hepburn romaji, long-vowel morpheme rules, feature flags, pedagogical chunks, Needleman–Wunsch learner diffing, confusables, and deterministic distractors.
 - `spec/speech-v1.openapi.yaml`: OpenAPI 3.1 contract for `mora-speech`.
 - `spec/fsrs6_vectors.json`: **31** deterministic FSRS-6 reference vectors matching `open-spaced-repetition/py-fsrs` 6.x (`max|ΔS| = 4.974e-14`).
 - `THIRD_PARTY_NOTICES.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CITATION.cff`, and comprehensive `.github/` workflows (CI, GitHub Pages, Wiki Sync, CodeQL, OpenSSF Scorecard, Lychee link check, Tag Release, Dependabot, issue & PR templates).

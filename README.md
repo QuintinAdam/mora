@@ -43,7 +43,7 @@
 
 **Mora** (**拍** / モーラ — the rhythmic timing unit of spoken Japanese) brings together three independently publishable, contract-tested open-source packages for developers building Japanese-learning apps, linguistic tools, and spaced-repetition curricula:
 
-- **Contract-first parity:** Shared fixtures under [`spec/`](./spec) verify **308** kana/diff/confusable vectors across Ruby and TypeScript, an **OpenAPI 3.1** sidecar contract, and **31** FSRS-6 reference vectors (`max|ΔS| = 4.974e-14` vs `py-fsrs` 6.x).
+- **Contract-first parity:** Shared fixtures under [`spec/`](./spec) verify **326** kana/diff/confusable vectors across Ruby and TypeScript, an **OpenAPI 3.1** sidecar contract, and **31** FSRS-6 reference vectors (`max|ΔS| = 4.974e-14` vs unrounded `py-fsrs` 6.x; `3.891e-9` vs 8-decimal JSON).
 - **Zero-dependency cores:** `mora-kana` (Ruby & TS), `mora-speech` client SDKs (Ruby & TS), and `@mora-jp/sim` ship zero runtime dependencies.
 - **Clean-room & BYO-data:** Zero licensed corpora (`kanjium_accents.txt`, JMdict, EDRDG), zero bundled neural voice weights, and zero telemetry.
 
@@ -54,12 +54,14 @@
 | <div align="center"><img src="docs/assets/badge-kana.svg" width="52" alt="mora-kana badge"><br>**[`mora-kana`](./packages/mora-kana/README.md)**</div> | <div align="center"><img src="docs/assets/badge-speech.svg" width="52" alt="mora-speech badge"><br>**[`mora-speech`](./packages/mora-speech/README.md)**</div> | <div align="center"><img src="docs/assets/badge-sim.svg" width="52" alt="mora-sim badge"><br>**[`mora-sim`](./packages/mora-sim/README.md)**</div> |
 | :--- | :--- | :--- |
 | Zero-dependency mora segmentation (incl. katakana loanword combos), script conversion, Modified Hepburn romaji, morpheme-aware long-vowel detection, weighted Needleman–Wunsch learner diffing, accessible HTML markup, and deterministic confusable distractors. | Containerized FastAPI sidecar (`GET /health`, `POST /v1/tokenize`, `POST /v1/pitch/contour`, `POST /v1/tts`) with Sudachi/mock NLP, Bring-Your-Own TSV/CSV pitch-accent lookup, themeable accessible SVG pitch contours, SHA-256 cached TTS (mock / VOICEVOX / AivisSpeech), and zero-dependency client SDKs. | Deterministic seeded curriculum workload simulator & CLI comparing **FSRS-6** (21-param), **SM-2**, and **Leitner** with prerequisite DAG unlock gating, daily caps, backlog carryover, burnout spikes, and a zero-backend interactive web playground. |
-| **RubyGems:** `mora-kana`<br>**npm:** `@mora-jp/kana`<br>**Spec:** [`spec/kana_cases.yaml`](./spec/kana_cases.yaml) (**308** vectors) | **PyPI:** `mora-speech`<br>**Docker:** `ghcr.io/quintinadam/mora-speech`<br>**RubyGems:** `mora-speech` · **npm:** `@mora-jp/speech`<br>**Spec:** [`spec/speech-v1.openapi.yaml`](./spec/speech-v1.openapi.yaml) | **npm:** `@mora-jp/sim` (CLI `mora-sim`)<br>**Web:** [quintinadam.github.io/mora](https://quintinadam.github.io/mora/)<br>**Spec:** [`spec/fsrs6_vectors.json`](./spec/fsrs6_vectors.json) (**31** vectors, `max\|ΔS\| = 4.974e-14`) |
+| **RubyGems:** `mora-kana`<br>**npm:** `@mora-jp/kana`<br>**Spec:** [`spec/kana_cases.yaml`](./spec/kana_cases.yaml) (**326** vectors) | **PyPI:** `mora-speech`<br>**Docker:** `ghcr.io/quintinadam/mora-speech`<br>**RubyGems:** `mora-speech` · **npm:** `@mora-jp/speech`<br>**Spec:** [`spec/speech-v1.openapi.yaml`](./spec/speech-v1.openapi.yaml) | **npm:** `@mora-jp/sim` (CLI `mora-sim`)<br>**Web:** [quintinadam.github.io/mora](https://quintinadam.github.io/mora/)<br>**Spec:** [`spec/fsrs6_vectors.json`](./spec/fsrs6_vectors.json) (**31** vectors, `max\|ΔS\| = 4.974e-14`) |
 | [Ruby README](./packages/mora-kana/ruby/README.md) · [TS README](./packages/mora-kana/ts/README.md) | [Server README](./packages/mora-speech/server/README.md) · [Ruby SDK](./packages/mora-speech/ruby/README.md) · [TS SDK](./packages/mora-speech/ts/README.md) | [Core / CLI README](./packages/mora-sim/core/README.md) · [Web Playground](./packages/mora-sim/web/README.md) |
 
 ---
 
 ## Quickstart
+
+> **Pre-publish note:** Before the first registry publish to RubyGems, npm (`@mora-jp/*`), PyPI, and GHCR, install packages from source in this monorepo or from [GitHub Release artifacts](https://github.com/QuintinAdam/mora/releases).
 
 ### 1. Ruby — `mora-kana`
 
@@ -74,9 +76,9 @@ Mora::Kana.romaji("とうきょう", long_vowels: :macron)
 
 diff = Mora::Kana.diff("がっこう", "かこう")
 diff.match?            # => false
-diff.mora_error_rate   # => 0.5
+diff.mora_error_rate   # => 0.3875
 diff.counts_by_kind    # => { "voicing" => 1, "sokuon_dropped" => 1 }
-diff.to_html           # => accessible <span class="mora-diff-op ..."> HTML
+diff.to_html           # => <span class="mora-diff"> wrapping <span class="mora-diff-op ..."> spans
 
 Mora::Kana.distractors("はし", count: 3, seed: 42)
 # => deterministic voicing/length/visual distractors for quiz UIs
@@ -92,9 +94,9 @@ romaji("とうきょう", { longVowels: "macron" }); // "tōkyō"
 
 const result = diff("がっこう", "かこう");
 result.match;         // false
-result.moraErrorRate; // 0.5
+result.moraErrorRate; // 0.3875
 result.countsByKind;  // { voicing: 1, sokuon_dropped: 1 }
-result.toHtml();      // accessible non-color-only HTML markup
+result.toHtml();      // <span class="mora-diff"> wrapping <span class="mora-diff-op ..."> spans
 
 distractors("はし", { count: 3, seed: 42 });
 ```
@@ -112,7 +114,7 @@ docker compose --profile voicevox up
 # docker compose --profile aivisspeech up
 
 # Optional: mount your own UTF-8 TSV/CSV accent dictionary (read-only)
-MORA_ACCENT_DICT_PATH=/path/to/your_accents.tsv docker compose up
+MORA_ACCENT_DICT_DIR=/path/to/dict_dir MORA_ACCENT_DICT_FILE=your_accents.tsv docker compose up
 ```
 
 Verify the live sidecar:
@@ -186,7 +188,7 @@ See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) and [`docs/BRAND_GUIDE.md`]
 The Mora Suite is engineered for safe open-source adoption in commercial and educational projects:
 
 - **Zero licensed corpora:** No `kanjium_accents.txt`, JMdict, EDRDG dumps, proprietary lexicons, or committed UniDic binaries appear anywhere in git, Docker images, RubyGems, npm tarballs, or PyPI wheels.
-- **Bring Your Own Accent Dictionary:** Mount any UTF-8 TSV/CSV (`reading\tnucleus` or `surface\treading\tnucleus`, supporting alternate nuclei like `1,0`) via `MORA_ACCENT_DICT_PATH`.
+- **Bring Your Own Accent Dictionary:** Mount any UTF-8 TSV/CSV (`reading\tnucleus` or `surface\treading\tnucleus`, supporting alternate nuclei like `1,0`) via `MORA_ACCENT_DICT_PATH` (or `MORA_ACCENT_DICT_DIR` + `MORA_ACCENT_DICT_FILE` in Docker Compose).
 - **Zero bundled audio weights:** `mora-speech` defaults to a pure-Python contoured `mock` WAV synthesizer; optional `voicevox` and `aivisspeech` engines run externally via Docker Compose profiles.
 - **Synthetic test fixtures only:** Automated test suites rely solely on minimal, clean-room everyday examples.
 - Full dependency and algorithm attributions live in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

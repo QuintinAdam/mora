@@ -28,7 +28,7 @@ abstract: >-
   language-learning applications and spaced-repetition curricula. It comprises
   mora-kana (zero-dependency Ruby and TypeScript mora segmentation, Hepburn
   romaji, weighted Needleman-Wunsch learner diffing, and confusable distractor
-  generation verified by 308 shared vectors), mora-speech (a containerized
+  generation verified by 326 shared vectors), mora-speech (a containerized
   FastAPI sidecar for tokenization, furigana, BYO pitch-accent SVG contours,
   and cached TTS with zero-dependency Ruby and TypeScript SDKs), and mora-sim
   (a deterministic FSRS-6, SM-2, and Leitner curriculum workload simulator CLI

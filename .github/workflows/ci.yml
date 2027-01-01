@@ -184,13 +184,15 @@ jobs:
           print("Health OK:", json.dumps(data))
           PY
 
-          curl -sf -X POST http://127.0.0.1:8000/v1/tokenize \
+          tokenize_json=$(curl -sf -X POST http://127.0.0.1:8000/v1/tokenize \
             -H "Content-Type: application/json" \
-            -d '{"text":"箸で食べる","engine":"mock","include_ruby_html":true}' | grep -q "ruby_html"
+            -d '{"text":"箸で食べる","engine":"mock","include_ruby_html":true}')
+          grep -q "ruby_html" <<< "$tokenize_json"
 
-          curl -sf -X POST http://127.0.0.1:8000/v1/pitch/contour \
+          pitch_json=$(curl -sf -X POST http://127.0.0.1:8000/v1/pitch/contour \
             -H "Content-Type: application/json" \
-            -d '{"surface":"箸","reading":"はし","accent":1,"particle":"が","theme":"light"}' | grep -q "atamadaka"
+            -d '{"surface":"箸","reading":"はし","accent":1,"particle":"が","theme":"light"}')
+          grep -q "atamadaka" <<< "$pitch_json"
 
           curl -sf -X POST http://127.0.0.1:8000/v1/tts \
             -H "Content-Type: application/json" \
@@ -232,12 +234,19 @@ jobs:
           server_pid=$!
           trap 'kill "${server_pid}" 2>/dev/null || true' EXIT
 
+          ready=0
           for _ in $(seq 1 20); do
             if curl -sf http://127.0.0.1:4173/ > /dev/null; then
+              ready=1
               break
             fi
             sleep 0.5
           done
+          if [[ "$ready" -ne 1 ]]; then
+            echo "HTTP server failed to become ready on 127.0.0.1:4173" >&2
+            cat /tmp/http.log >&2 || true
+            exit 1
+          fi
 
           node --input-type=module <<'JS'
           import { chromium } from "playwright";

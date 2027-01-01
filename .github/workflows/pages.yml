@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build mora-sim core & web playground
+    name: Build @mora-jp/kana, @mora-jp/sim core & web playground
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -37,6 +37,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Build @mora-jp/kana
+        working-directory: packages/mora-kana/ts
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm build
 
       - name: Build @mora-jp/sim core
         working-directory: packages/mora-sim/core
