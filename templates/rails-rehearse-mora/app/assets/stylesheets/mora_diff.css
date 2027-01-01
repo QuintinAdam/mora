@@ -17,9 +17,11 @@
 
   /* Brand & Semantic Accents — Washi Light */
   --mora-shu: #C83E2B;
+  --mora-shu-text: #A62F1E;
   --mora-ai: #24406A;
   --mora-matcha: #3B7A57;
   --mora-kitsune: #B37419;
+  --mora-kitsune-text: #85550F;
   --mora-slate: #6B7280;
 
   /* Typography */
@@ -44,9 +46,11 @@
     --mora-ink-muted: #A2A6B0;
 
     --mora-shu: #E05A47;
+    --mora-shu-text: #F08070;
     --mora-ai: #4A74B4;
     --mora-matcha: #52A677;
     --mora-kitsune: #D99B3B;
+    --mora-kitsune-text: #D99B3B;
     --mora-slate: #8E95A2;
 
     --mora-matcha-tint: rgba(82, 166, 119, 0.14);
@@ -65,9 +69,11 @@
   --mora-ink-muted: #A2A6B0;
 
   --mora-shu: #E05A47;
+  --mora-shu-text: #F08070;
   --mora-ai: #4A74B4;
   --mora-matcha: #52A677;
   --mora-kitsune: #D99B3B;
+  --mora-kitsune-text: #D99B3B;
   --mora-slate: #8E95A2;
 
   --mora-matcha-tint: rgba(82, 166, 119, 0.14);
@@ -130,13 +136,13 @@
 .mora-feedback__badge[data-rating="hard"] {
   background: var(--mora-kitsune-tint);
   border-color: var(--mora-kitsune);
-  color: var(--mora-kitsune);
+  color: var(--mora-kitsune-text);
 }
 
 .mora-feedback__badge[data-rating="again"] {
   background: var(--mora-shu-tint);
   border-color: var(--mora-shu);
-  color: var(--mora-shu);
+  color: var(--mora-shu-text);
 }
 
 .mora-feedback__rating,
@@ -295,12 +301,6 @@
   border: 1.5px dashed var(--mora-shu);
   color: var(--mora-shu);
   min-width: 1.75rem;
-}
-
-.mora-diff-op[data-op="missing"]:empty::before {
-  content: "[ ]";
-  font-family: var(--mora-font-mono);
-  font-size: 0.75em;
 }
 
 /* Extra mora: Slate/Vermilion tint + strikethrough */

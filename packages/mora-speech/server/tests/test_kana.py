@@ -28,3 +28,18 @@ def test_contains_kanji():
     assert contains_kanji("時々") is True
     assert contains_kanji("にほんご") is False
     assert contains_kanji("カタカナ") is False
+
+
+def test_segment_morae_prevents_chaining_and_excludes_small_ka_ke():
+    assert segment_morae("きゃぁ") == ["きゃ", "ぁ"]
+    assert segment_morae("ぁぃ") == ["ぁ", "ぃ"]
+    assert segment_morae("aゃ") == ["a", "ゃ"]
+    assert segment_morae("一ヶ月") == ["一", "ヶ", "月"]
+    assert segment_morae("かゕゖヵヶ") == ["か", "ゕ", "ゖ", "ヵ", "ヶ"]
+
+
+def test_nfd_combining_marks_normalized_to_nfc():
+    assert to_hiragana("カ\u3099") == "が"
+    assert to_katakana("か\u3099") == "ガ"
+    assert segment_morae("か\u3099っこう") == ["が", "っ", "こ", "う"]
+    assert segment_morae("は\u309aーてぃー") == ["ぱ", "ー", "てぃ", "ー"]

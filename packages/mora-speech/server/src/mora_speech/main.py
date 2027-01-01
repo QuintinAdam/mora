@@ -12,7 +12,7 @@ from fastapi import FastAPI, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from mora_speech import __version__
 from mora_speech.accent import AccentDictionary, load_accent_dictionary
@@ -33,9 +33,16 @@ from mora_speech.tts import (
 
 
 class TokenizeRequest(BaseModel):
-    text: str = Field(..., min_length=1)
+    text: str = Field(..., min_length=1, max_length=2000)
     engine: Literal["sudachi", "ginza", "pyopenjtalk", "mock"] | None = None
     include_ruby_html: bool = True
+
+    @field_validator("text")
+    @classmethod
+    def _reject_blank_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("text must not be empty or whitespace-only")
+        return value
 
 
 class TokenModel(BaseModel):
@@ -62,11 +69,18 @@ class TokenizeResponse(BaseModel):
 
 
 class PitchContourRequest(BaseModel):
-    reading: str = Field(..., min_length=1)
-    surface: str | None = None
-    accent: int | None = Field(default=None, ge=0)
-    particle: str = "が"
+    reading: str = Field(..., min_length=1, max_length=256)
+    surface: str | None = Field(default=None, max_length=256)
+    accent: int | None = Field(default=None, ge=0, le=200)
+    particle: str = Field(default="が", max_length=16)
     theme: SvgTheme = "light"
+
+    @field_validator("reading")
+    @classmethod
+    def _reject_blank_reading(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("reading must not be empty or whitespace-only")
+        return value
 
 
 class PitchStepModel(BaseModel):
@@ -91,19 +105,47 @@ class PitchContourResponse(BaseModel):
 
 
 class TtsRequest(BaseModel):
-    text: str = Field(..., min_length=1)
+    text: str = Field(..., min_length=1, max_length=2000)
     engine: Literal["mock", "voicevox", "aivisspeech"] | None = None
     speaker: int | str | None = None
-    pitch_accent: int | None = Field(default=None, ge=0)
+    pitch_accent: int | None = Field(default=None, ge=0, le=200)
     normalize: bool = False
+
+    @field_validator("text")
+    @classmethod
+    def _reject_blank_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("text must not be empty or whitespace-only")
+        return value
+
+
+class NlpEnginesHealth(BaseModel):
+    default: str
+    available: list[str]
+
+
+class AccentDictHealth(BaseModel):
+    loaded: bool
+    path: str | None = None
+    entry_count: int = Field(..., ge=0)
+    warning_count: int = Field(..., ge=0)
+    error: str | None = None
+
+
+class TtsHealth(BaseModel):
+    default_engine: str
+    available_engines: list[str]
+    cache_dir: str | None = None
+    cache_entries: int = Field(..., ge=0)
+    ffmpeg_available: bool
 
 
 class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     version: str
-    nlp_engines: dict[str, object]
-    accent_dict: dict[str, object]
-    tts: dict[str, object]
+    nlp_engines: NlpEnginesHealth
+    accent_dict: AccentDictHealth
+    tts: TtsHealth
 
 
 def _cors_origins() -> list[str]:
@@ -118,7 +160,10 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.accent_dict = load_accent_dictionary(os.getenv("MORA_ACCENT_DICT_PATH"))
+        current_accent_path = os.getenv("MORA_ACCENT_DICT_PATH") or None
+        if current_accent_path != app.state.accent_dict_path:
+            app.state.accent_dict_path = current_accent_path
+            app.state.accent_dict = load_accent_dictionary(current_accent_path)
         app.state.tts_cache_dir = os.getenv("MORA_TTS_CACHE_DIR") or None
         yield
 
@@ -129,8 +174,10 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Initialize defaults synchronously so tests without lifespan context still work cleanly.
-    application.state.accent_dict = load_accent_dictionary(os.getenv("MORA_ACCENT_DICT_PATH"))
+    # Load once synchronously so tests without lifespan context work without double-loading.
+    accent_path = os.getenv("MORA_ACCENT_DICT_PATH") or None
+    application.state.accent_dict_path = accent_path
+    application.state.accent_dict = load_accent_dictionary(accent_path)
     application.state.tts_cache_dir = os.getenv("MORA_TTS_CACHE_DIR") or None
 
     origins = _cors_origins()
@@ -141,6 +188,7 @@ def create_app() -> FastAPI:
             allow_credentials=False,
             allow_methods=["GET", "POST", "OPTIONS"],
             allow_headers=["*"],
+            expose_headers=["X-Mora-Cache", "X-Mora-Engine", "X-Mora-Cache-Key"],
         )
 
     @application.exception_handler(RequestValidationError)
@@ -155,31 +203,44 @@ def create_app() -> FastAPI:
         accent_dict: AccentDictionary = application.state.accent_dict
         cache_dir: str | None = application.state.tts_cache_dir
         preferred_nlp = os.getenv("MORA_NLP_ENGINE") or None
-        default_tts = os.getenv("MORA_TTS_ENGINE", "mock")
+        avail_nlp = available_nlp_engines()
+        default_nlp = default_nlp_engine(preferred_nlp)
+        default_tts = os.getenv("MORA_TTS_ENGINE") or "mock"
+
+        accent_dict_failed = bool(application.state.accent_dict_path) and (
+            not accent_dict.loaded or any(w.line_number == 0 for w in accent_dict.warnings)
+        )
+        nlp_mismatch = bool(preferred_nlp) and preferred_nlp not in avail_nlp
+        tts_invalid = default_tts not in SUPPORTED_TTS_ENGINES
+        status: Literal["ok", "degraded"] = (
+            "degraded" if (accent_dict_failed or nlp_mismatch or tts_invalid) else "ok"
+        )
+
         return HealthResponse(
-            status="ok",
+            status=status,
             version=__version__,
-            nlp_engines={
-                "default": default_nlp_engine(preferred_nlp),
-                "available": available_nlp_engines(),
-            },
-            accent_dict=accent_dict.status(),
-            tts={
-                "default_engine": default_tts,
-                "available_engines": list(SUPPORTED_TTS_ENGINES),
-                "cache_dir": cache_dir,
-                "cache_entries": cache_entry_count(cache_dir),
-                "ffmpeg_available": shutil.which("ffmpeg") is not None,
-            },
+            nlp_engines=NlpEnginesHealth(
+                default=default_nlp,
+                available=avail_nlp,
+            ),
+            accent_dict=AccentDictHealth.model_validate(accent_dict.status()),
+            tts=TtsHealth(
+                default_engine=default_tts,
+                available_engines=list(SUPPORTED_TTS_ENGINES),
+                cache_dir=cache_dir,
+                cache_entries=cache_entry_count(cache_dir),
+                ffmpeg_available=shutil.which("ffmpeg") is not None,
+            ),
         )
 
     @application.post("/v1/tokenize", response_model=TokenizeResponse)
-    async def tokenize(req: TokenizeRequest):
-        preferred = req.engine or os.getenv("MORA_NLP_ENGINE") or None
+    def tokenize(req: TokenizeRequest):
+        preferred_env = os.getenv("MORA_NLP_ENGINE") or None
+        engine_choice = req.engine if req.engine is not None else default_nlp_engine(preferred_env)
         try:
             engine_used, tokens, furigana, ruby_html = tokenize_text(
                 req.text,
-                engine=preferred,
+                engine=engine_choice,
                 include_ruby_html=req.include_ruby_html,
             )
         except EngineUnavailableError as exc:
@@ -214,7 +275,7 @@ def create_app() -> FastAPI:
         )
 
     @application.post("/v1/pitch/contour", response_model=PitchContourResponse)
-    async def pitch_contour(req: PitchContourRequest):
+    def pitch_contour(req: PitchContourRequest):
         accent_dict: AccentDictionary = application.state.accent_dict
         norm_reading = to_hiragana(req.reading.strip())
 
@@ -268,7 +329,7 @@ def create_app() -> FastAPI:
         )
 
     @application.post("/v1/tts")
-    async def tts(req: TtsRequest):
+    def tts(req: TtsRequest):
         cache_dir: str | None = application.state.tts_cache_dir
         try:
             result = synthesize_speech(
@@ -278,6 +339,11 @@ def create_app() -> FastAPI:
                 pitch_accent=req.pitch_accent,
                 normalize=req.normalize,
                 cache_dir=cache_dir,
+            )
+        except ValueError as exc:
+            return JSONResponse(
+                status_code=422,
+                content={"detail": str(exc), "code": "validation_error"},
             )
         except TtsUnavailableError as exc:
             return JSONResponse(

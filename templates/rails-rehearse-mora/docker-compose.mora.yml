@@ -24,16 +24,16 @@ services:
       MORA_NLP_ENGINE: "${MORA_NLP_ENGINE:-sudachi}"
       MORA_TTS_ENGINE: "${MORA_TTS_ENGINE:-mock}"
       MORA_ACCENT_DICT_PATH: "${MORA_ACCENT_DICT_FILE:+/data/${MORA_ACCENT_DICT_FILE}}"
-      MORA_TTS_CACHE_DIR: "/cache/tts"
+      MORA_TTS_CACHE_DIR: "/var/cache/mora/tts"
       MORA_VOICEVOX_URL: "http://voicevox:50021"
       MORA_AIVISSPEECH_URL: "http://aivisspeech:10101"
     volumes:
       # Mount a host-supplied directory containing your UTF-8 TSV/CSV accent dictionary (read-only).
       # Supports 2-column (reading\tnucleus) or 3-column (surface\treading\tnucleus).
       - "${MORA_ACCENT_DICT_DIR:-./mora-data}:/data:ro"
-      - mora-tts-cache:/cache/tts
+      - mora-tts-cache:/var/cache/mora/tts
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 3

@@ -10,8 +10,10 @@ Backends:
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
+import logging
 import math
 import os
 import shutil
@@ -27,10 +29,13 @@ import httpx
 from mora_speech.kana import segment_morae, to_hiragana
 from mora_speech.pitch_svg import build_pitch_steps
 
+logger = logging.getLogger(__name__)
+
 SUPPORTED_TTS_ENGINES = ("mock", "voicevox", "aivisspeech")
 MOCK_SAMPLE_RATE = 24000
 MORA_DURATION_SEC = 0.14
 LEAD_TAIL_SEC = 0.06
+FFMPEG_TIMEOUT_SEC = 30.0
 
 
 class TtsUnavailableError(RuntimeError):
@@ -55,6 +60,28 @@ def cache_entry_count(cache_dir: str | Path | None) -> int:
     return sum(1 for entry in path.glob("*.wav") if entry.is_file())
 
 
+def _parse_speaker_id(speaker: int | str | None, default: int, engine_name: str) -> int:
+    """Parse and validate a numeric speaker ID for VOICEVOX-compatible backends."""
+    if speaker is None:
+        return default
+    if isinstance(speaker, bool):
+        raise ValueError(f"Invalid speaker ID for {engine_name}: expected a non-negative integer")
+    if isinstance(speaker, int):
+        if speaker < 0:
+            raise ValueError(
+                f"Invalid speaker ID for {engine_name}: {speaker}; expected a non-negative integer"
+            )
+        return speaker
+    stripped = speaker.strip()
+    if not stripped:
+        return default
+    if not (stripped.isascii() and stripped.isdigit()):
+        raise ValueError(
+            f"Invalid speaker ID for {engine_name}: {speaker!r}; expected a non-negative integer"
+        )
+    return int(stripped)
+
+
 def compute_cache_key(
     text: str,
     engine: str,
@@ -62,7 +89,8 @@ def compute_cache_key(
     pitch_accent: int | None,
     normalize: bool,
 ) -> str:
-    spk = speaker if speaker is not None else ""
+    # Mock synthesis ignores speaker, so normalize it to avoid duplicate cached WAVs.
+    spk = "" if engine == "mock" or speaker is None else speaker
     acc = pitch_accent if pitch_accent is not None else ""
     payload = f"v1|{engine}|{spk}|{acc}|{int(normalize)}|{text}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
@@ -77,7 +105,7 @@ def synthesize_mock_wav(
     reading = to_hiragana(text.strip())
     morae = segment_morae(reading)
     if not morae:
-        morae = ["あ"]
+        raise ValueError("text must contain at least one non-whitespace character")
 
     _, _, steps = build_pitch_steps(reading, pitch_accent, particle="")
     levels = [step.level for step in steps] if steps else ["L"] * len(morae)
@@ -158,7 +186,7 @@ def _synthesize_voicevox_compatible(
             )
             synth_resp.raise_for_status()
             return synth_resp.content
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         raise TtsUnavailableError(
             f"{engine_name} backend at {url} failed or is unreachable: {exc}"
         ) from exc
@@ -190,7 +218,16 @@ def normalize_loudness_ffmpeg(wav_bytes: bytes) -> bytes:
             "1",
             str(dst_path),
         ]
-        result = subprocess.run(cmd, capture_output=True, check=False)
+        try:
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                check=False,
+                timeout=FFMPEG_TIMEOUT_SEC,
+            )
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            logger.warning("ffmpeg loudness normalization skipped: %s", exc)
+            return wav_bytes
         if result.returncode != 0 or not dst_path.exists():
             return wav_bytes
         return dst_path.read_bytes()
@@ -205,12 +242,23 @@ def synthesize_speech(
     cache_dir: str | Path | None = None,
 ) -> TtsResult:
     """Synthesize speech audio with optional SHA-256 disk caching."""
-    selected = engine or os.getenv("MORA_TTS_ENGINE", "mock")
+    if not text or not text.strip():
+        raise ValueError("text must not be empty or whitespace-only")
+
+    selected = engine or os.getenv("MORA_TTS_ENGINE") or "mock"
     if selected not in SUPPORTED_TTS_ENGINES:
         raise TtsUnavailableError(f"Unsupported TTS engine: {selected}")
 
-    key = compute_cache_key(text, selected, speaker, pitch_accent, normalize)
+    speaker_id: int | None = None
+    if selected == "voicevox":
+        speaker_id = _parse_speaker_id(speaker, default=1, engine_name="voicevox")
+    elif selected == "aivisspeech":
+        speaker_id = _parse_speaker_id(speaker, default=888753760, engine_name="aivisspeech")
+
+    cache_speaker: int | str | None = None if selected == "mock" else speaker_id
+    key = compute_cache_key(text, selected, cache_speaker, pitch_accent, normalize)
     cache_path: Path | None = None
+    cdir: Path | None = None
     if cache_dir:
         cdir = Path(cache_dir)
         cdir.mkdir(parents=True, exist_ok=True)
@@ -228,18 +276,26 @@ def synthesize_speech(
         audio = synthesize_mock_wav(text=text, pitch_accent=pitch_accent)
     elif selected == "voicevox":
         base_url = os.getenv("MORA_VOICEVOX_URL", "http://localhost:50021")
-        speaker_id = int(speaker) if speaker is not None else 1
+        assert speaker_id is not None
         audio = _synthesize_voicevox_compatible(base_url, text, speaker_id, "voicevox")
     else:
         base_url = os.getenv("MORA_AIVISSPEECH_URL", "http://localhost:10101")
-        speaker_id = int(speaker) if speaker is not None else 888753760
+        assert speaker_id is not None
         audio = _synthesize_voicevox_compatible(base_url, text, speaker_id, "aivisspeech")
 
     if normalize:
         audio = normalize_loudness_ffmpeg(audio)
 
-    if cache_path is not None:
-        cache_path.write_bytes(audio)
+    if cache_path is not None and cdir is not None:
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{key}.", suffix=".tmp", dir=cdir)
+        try:
+            with os.fdopen(fd, "wb") as tmp_file:
+                tmp_file.write(audio)
+            os.replace(tmp_name, cache_path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_name)
+            raise
 
     return TtsResult(
         audio_bytes=audio,

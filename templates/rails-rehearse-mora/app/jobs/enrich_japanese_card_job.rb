@@ -21,8 +21,10 @@ class EnrichJapaneseCardJob < ApplicationJob
     Errno::ECONNRESET,
     Errno::ETIMEDOUT,
     SocketError,
-    Timeout::Error
-  ].freeze
+    Timeout::Error,
+    (Mora::Speech::ConnectionError if defined?(Mora::Speech::ConnectionError)),
+    (Mora::Speech::ServiceUnavailableError if defined?(Mora::Speech::ServiceUnavailableError))
+  ].compact.freeze
 
   # Uncomment to automatically retry with backoff when the sidecar restarts:
   # retry_on(*SIDECAR_ERRORS, wait: :polynomially_longer, attempts: 3)
@@ -48,15 +50,15 @@ class EnrichJapaneseCardJob < ApplicationJob
     end
 
     pitch_reading = reading.empty? ? nil : reading
-    if (pitch = safe_call("pitch_contour", card.id) { client.pitch_contour(surface, reading: pitch_reading) })
+    if pitch_reading && (pitch = safe_call("pitch_contour", card.id) { client.pitch_contour(reading: pitch_reading, surface: surface) })
       attributes[:pitch_svg] = fetch_key(pitch, :svg) if card.respond_to?(:pitch_svg=)
-      attributes[:pitch_class] = fetch_key(pitch, :accent_class) if card.respond_to?(:pitch_class=)
-      attributes[:pitch_nucleus] = fetch_key(pitch, :nucleus) if card.respond_to?(:pitch_nucleus=)
+      attributes[:pitch_class] = fetch_key(pitch, :pattern) if card.respond_to?(:pitch_class=)
+      attributes[:pitch_nucleus] = fetch_key(pitch, :accent) if card.respond_to?(:pitch_nucleus=)
     end
 
     tts_text = pitch_reading || surface
     tts_kwargs = {}
-    tts_kwargs[:backend] = MoraConfig.tts_backend if MoraConfig.tts_backend
+    tts_kwargs[:engine] = MoraConfig.tts_backend if MoraConfig.tts_backend
     if (audio = safe_call("tts", card.id) { client.tts(tts_text, **tts_kwargs) })
       attach_audio(card, audio)
     end
@@ -87,6 +89,10 @@ class EnrichJapaneseCardJob < ApplicationJob
     )
     nil
   rescue StandardError => e
+    if defined?(Mora::Speech::ValidationError) && e.is_a?(Mora::Speech::ValidationError)
+      raise
+    end
+
     if defined?(Mora::Speech::Error) && e.is_a?(Mora::Speech::Error)
       log_event(
         :warn,
@@ -109,10 +115,10 @@ class EnrichJapaneseCardJob < ApplicationJob
   def attach_audio(card, audio)
     return unless card.respond_to?(:audio) && card.audio.respond_to?(:attach)
 
-    bytes = audio.is_a?(String) ? audio : fetch_key(audio, :audio_bytes) || fetch_key(audio, :body)
+    bytes = audio.respond_to?(:bytes) ? audio.bytes : nil
     return if bytes.nil? || bytes.empty?
 
-    content_type = audio.is_a?(Hash) ? (fetch_key(audio, :content_type) || "audio/wav") : "audio/wav"
+    content_type = (audio.respond_to?(:content_type) && audio.content_type) || "audio/wav"
     extension = content_type.include?("mpeg") ? "mp3" : "wav"
 
     card.audio.attach(

@@ -13,6 +13,7 @@ from __future__ import annotations
 import html
 import importlib.util
 import re
+import threading
 from dataclasses import dataclass
 
 from mora_speech.kana import contains_kanji, is_kanji, to_hiragana
@@ -44,7 +45,10 @@ class FuriganaSpan:
 def available_nlp_engines() -> list[str]:
     """Report installed NLP engines; ``mock`` is always available."""
     engines: list[str] = ["mock"]
-    if importlib.util.find_spec("sudachipy") is not None:
+    if (
+        importlib.util.find_spec("sudachipy") is not None
+        and importlib.util.find_spec("sudachidict_core") is not None
+    ):
         engines.append("sudachi")
     if (
         importlib.util.find_spec("spacy") is not None
@@ -85,26 +89,8 @@ def _split_kanji_runs(surface: str) -> list[tuple[str, bool]]:
     return runs
 
 
-def align_furigana(surface: str, reading: str) -> list[FuriganaSpan]:
-    """Align a token's reading to its kanji segments for clean ruby rendering.
-
-    Examples:
-    - ``("日本語", "にほんご")`` -> ``[FuriganaSpan("日本語", "にほんご", True)]``
-    - ``("食べる", "たべる")`` -> ``[("食", "た", True), ("べる", "べる", False)]``
-    - ``("を", "を")`` -> ``[("を", "を", False)]``
-    """
-    norm_reading = to_hiragana(reading.strip())
-    if not surface:
-        return []
-    if not contains_kanji(surface):
-        return [FuriganaSpan(surface=surface, reading=norm_reading or surface, is_kanji=False)]
-
-    runs = _split_kanji_runs(surface)
-    if len(runs) == 1:
-        return [FuriganaSpan(surface=surface, reading=norm_reading, is_kanji=True)]
-
-    # Build an anchored regex where each kanji run captures (.+?) and each kana run
-    # matches its hiragana-normalized literal text.
+def _align_runs(runs: list[tuple[str, bool]], norm_reading: str) -> list[FuriganaSpan] | None:
+    """Attempt regex alignment of kanji runs against a hiragana reading."""
     pattern_parts: list[str] = ["^"]
     for segment, seg_is_kanji in runs:
         if seg_is_kanji:
@@ -115,7 +101,7 @@ def align_furigana(surface: str, reading: str) -> list[FuriganaSpan]:
 
     match = re.match("".join(pattern_parts), norm_reading)
     if match is None:
-        return [FuriganaSpan(surface=surface, reading=norm_reading, is_kanji=True)]
+        return None
 
     spans: list[FuriganaSpan] = []
     group_idx = 1
@@ -130,6 +116,102 @@ def align_furigana(surface: str, reading: str) -> list[FuriganaSpan]:
                 FuriganaSpan(surface=segment, reading=to_hiragana(segment), is_kanji=False)
             )
     return spans
+
+
+def _is_kana_or_chouon(ch: str) -> bool:
+    code = ord(ch)
+    return (0x3041 <= code <= 0x3096) or (0x30A1 <= code <= 0x30F6) or ch == "ー"
+
+
+def align_furigana(surface: str, reading: str) -> list[FuriganaSpan]:
+    """Align a token's reading to its kanji segments for clean ruby rendering.
+
+    Leading and trailing non-kanji characters (punctuation, brackets, emoji)
+    remain outside ``<ruby>`` even when omitted from ``reading``.
+
+    Examples:
+    - ``("日本語", "にほんご")`` -> ``[FuriganaSpan("日本語", "にほんご", True)]``
+    - ``("食べる", "たべる")`` -> ``[("食", "た", True), ("べる", "べる", False)]``
+    - ``("🎉食べる✨", "たべる")`` ->
+      ``[("🎉", "🎉", False), ("食", "た", True), ("べる", "べる", False), ("✨", "✨", False)]``
+    - ``("を", "を")`` -> ``[("を", "を", False)]``
+    """
+    norm_reading = to_hiragana(reading.strip())
+    if not surface:
+        return []
+    if not contains_kanji(surface):
+        return [FuriganaSpan(surface=surface, reading=norm_reading or surface, is_kanji=False)]
+
+    runs = _split_kanji_runs(surface)
+    if len(runs) == 1:
+        return [FuriganaSpan(surface=surface, reading=norm_reading, is_kanji=True)]
+
+    aligned = _align_runs(runs, norm_reading)
+    if aligned is not None:
+        return aligned
+
+    # Strip outer symbols/punctuation/emoji (non-kanji, non-kana) first so
+    # okurigana like べる in "🎉食べる✨" still aligns against "たべる".
+    p_end = 0
+    while (
+        p_end < len(surface)
+        and not is_kanji(surface[p_end])
+        and not _is_kana_or_chouon(surface[p_end])
+    ):
+        p_end += 1
+    s_start = len(surface)
+    while (
+        s_start > p_end
+        and not is_kanji(surface[s_start - 1])
+        and not _is_kana_or_chouon(surface[s_start - 1])
+    ):
+        s_start -= 1
+
+    prefix = surface[:p_end]
+    core = surface[p_end:s_start]
+    suffix = surface[s_start:]
+
+    prefix_spans = (
+        [FuriganaSpan(surface=prefix, reading=to_hiragana(prefix), is_kanji=False)]
+        if prefix
+        else []
+    )
+    suffix_spans = (
+        [FuriganaSpan(surface=suffix, reading=to_hiragana(suffix), is_kanji=False)]
+        if suffix
+        else []
+    )
+
+    core_runs = _split_kanji_runs(core)
+    if len(core_runs) == 1:
+        core_span = FuriganaSpan(surface=core, reading=norm_reading, is_kanji=True)
+        return prefix_spans + [core_span] + suffix_spans
+
+    core_aligned = _align_runs(core_runs, norm_reading)
+    if core_aligned is not None:
+        return prefix_spans + core_aligned + suffix_spans
+
+    # Final fallback: peel leading/trailing non-kanji runs so surrounding kana
+    # or non-kanji never end up inside <ruby>.
+    start = 0
+    while start < len(core_runs) and not core_runs[start][1]:
+        start += 1
+    end = len(core_runs)
+    while end > start and not core_runs[end - 1][1]:
+        end -= 1
+
+    inner_prefix = [
+        FuriganaSpan(surface=seg, reading=to_hiragana(seg), is_kanji=False)
+        for seg, _ in core_runs[:start]
+    ]
+    inner_suffix = [
+        FuriganaSpan(surface=seg, reading=to_hiragana(seg), is_kanji=False)
+        for seg, _ in core_runs[end:]
+    ]
+    middle_surface = "".join(seg for seg, _ in core_runs[start:end])
+    middle_spans = [FuriganaSpan(surface=middle_surface, reading=norm_reading, is_kanji=True)]
+
+    return prefix_spans + inner_prefix + middle_spans + inner_suffix + suffix_spans
 
 
 def render_ruby_html(spans: list[FuriganaSpan]) -> str:
@@ -174,6 +256,12 @@ _MOCK_KNOWN_WORDS: dict[str, tuple[str, str, list[str]]] = {
     "しています": ("する", "しています", ["動詞", "非自立可能"]),
     "です": ("です", "です", ["助動詞"]),
     "ます": ("ます", "ます", ["助動詞"]),
+    "こんにちは": ("こんにちは", "こんにちは", ["感動詞"]),
+    "こんばんは": ("こんばんは", "こんばんは", ["感動詞"]),
+    "おはよう": ("おはよう", "おはよう", ["感動詞"]),
+    "ありがとう": ("ありがとう", "ありがとう", ["感動詞"]),
+    "すみません": ("すみません", "すみません", ["感動詞"]),
+    "さようなら": ("さようなら", "さようなら", ["感動詞"]),
 }
 
 _MOCK_KEYS = sorted(_MOCK_KNOWN_WORDS.keys(), key=len, reverse=True)
@@ -266,26 +354,44 @@ def _tokenize_mock(text: str) -> list[TokenRecord]:
 
 
 class _SudachiHolder:
+    _lock = threading.Lock()
     tokenizer = None
     split_mode = None
 
     @classmethod
     def get(cls):
         if cls.tokenizer is None:
-            from sudachipy import Dictionary, Tokenizer
+            with cls._lock:
+                if cls.tokenizer is None:
+                    from sudachipy import Dictionary, Tokenizer
 
-            cls.tokenizer = Dictionary().create()
-            cls.split_mode = Tokenizer.SplitMode.C
+                    cls.tokenizer = Dictionary().create()
+                    cls.split_mode = Tokenizer.SplitMode.C
         return cls.tokenizer, cls.split_mode
+
+
+class _GinzaHolder:
+    _lock = threading.Lock()
+    nlp = None
+
+    @classmethod
+    def get(cls):
+        if cls.nlp is None:
+            with cls._lock:
+                if cls.nlp is None:
+                    import spacy
+
+                    cls.nlp = spacy.load("ja_ginza")
+        return cls.nlp
 
 
 def _tokenize_sudachi(text: str) -> list[TokenRecord]:
     try:
         tokenizer, split_mode = _SudachiHolder.get()
+        morphemes = tokenizer.tokenize(text, split_mode)
     except Exception as exc:
         raise EngineUnavailableError(f"Sudachi engine is unavailable: {exc}") from exc
 
-    morphemes = tokenizer.tokenize(text, split_mode)
     tokens: list[TokenRecord] = []
     for m in morphemes:
         pos = [p for p in m.part_of_speech() if p and p != "*"]
@@ -304,16 +410,11 @@ def _tokenize_sudachi(text: str) -> list[TokenRecord]:
 
 def _tokenize_ginza(text: str) -> list[TokenRecord]:
     try:
-        import spacy
-    except ImportError as exc:
+        nlp = _GinzaHolder.get()
+        doc = nlp(text)
+    except Exception as exc:
         raise EngineUnavailableError(f"GiNZA engine is unavailable: {exc}") from exc
 
-    try:
-        nlp = spacy.load("ja_ginza")
-    except Exception as exc:
-        raise EngineUnavailableError(f"Failed to load ja_ginza model: {exc}") from exc
-
-    doc = nlp(text)
     bunsetsu_map: dict[int, int] = {}
     if doc.has_annotation("SENT_START"):
         try:
@@ -346,10 +447,10 @@ def _tokenize_ginza(text: str) -> list[TokenRecord]:
 def _tokenize_pyopenjtalk(text: str) -> list[TokenRecord]:
     try:
         import pyopenjtalk
-    except ImportError as exc:
-        raise EngineUnavailableError(f"pyopenjtalk engine is unavailable: {exc}") from exc
 
-    nodes = pyopenjtalk.run_frontend(text)
+        nodes = pyopenjtalk.run_frontend(text)
+    except Exception as exc:
+        raise EngineUnavailableError(f"pyopenjtalk engine is unavailable: {exc}") from exc
     tokens: list[TokenRecord] = []
     for node in nodes:
         surface = node.get("string", "")

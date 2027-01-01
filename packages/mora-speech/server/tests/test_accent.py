@@ -66,7 +66,72 @@ def test_two_column_tsv_and_csv_and_malformed_lines(tmp_path: Path):
 
 
 def test_missing_file_returns_unloaded_with_warning(tmp_path: Path):
-    d = load_accent_dictionary(tmp_path / "does_not_exist.tsv")
+    missing = tmp_path / "does_not_exist.tsv"
+    d = load_accent_dictionary(missing)
     assert d.loaded is False
     assert d.entry_count == 0
     assert d.warning_count == 1
+    status = d.status()
+    assert status["path"] == "does_not_exist.tsv"
+    assert str(tmp_path) not in status["path"]
+    assert str(tmp_path) not in status["error"]
+
+
+def test_utf8_bom_invalid_encoding_and_csv_error(tmp_path: Path):
+    import csv
+
+    bom_path = tmp_path / "bom.tsv"
+    bom_path.write_bytes("\ufeffはし\t1\n".encode())
+    d_bom = load_accent_dictionary(bom_path)
+    assert d_bom.loaded is True
+    assert d_bom.entry_count == 1
+    assert d_bom.warning_count == 0
+    assert d_bom.lookup("はし").accent == 1
+
+    bad_utf8 = tmp_path / "bad_utf8.tsv"
+    bad_utf8.write_bytes(b"\xff\xfe\x00\x01")
+    d_bad = load_accent_dictionary(bad_utf8)
+    assert d_bad.loaded is False
+    assert d_bad.warning_count == 1
+    assert "UnicodeDecodeError" in d_bad.status()["error"]
+    assert str(tmp_path) not in d_bad.status()["error"]
+
+    # Force csv.Error via field_size_limit so we exercise the csv.Error path directly.
+    csv_err_path = tmp_path / "csv_err.tsv"
+    csv_err_path.write_text("はし\t1\n", encoding="utf-8")
+    prev_limit = csv.field_size_limit(1)
+    try:
+        d_csv_err = load_accent_dictionary(csv_err_path)
+    finally:
+        csv.field_size_limit(prev_limit)
+    assert d_csv_err.loaded is False
+    assert d_csv_err.warning_count == 1
+    assert "Error" in d_csv_err.status()["error"]
+    assert str(tmp_path) not in d_csv_err.status()["error"]
+
+
+def test_tsv_quote_none_superscript_and_duplicates(tmp_path: Path):
+    tsv_path = tmp_path / "edge.tsv"
+    tsv_path.write_text(
+        "\n".join(
+            [
+                'はし\t1',
+                'はし\t2',
+                '箸\tはし\t1',
+                '箸\tはし\t0',
+                '"unclosed\t0',
+                'ねこ\t²',
+                'いぬ\t２',
+            ]
+        ),
+        encoding="utf-8",
+    )
+    d = load_accent_dictionary(tsv_path)
+    assert d.loaded is True
+    assert d.lookup("はし").accent == 2
+    assert d.lookup("はし", surface="箸").accent == 0
+    assert d.lookup('"unclosed').accent == 0
+    assert d.lookup("ねこ") is None
+    assert d.lookup("いぬ") is None
+    # 2 duplicate warnings + 2 invalid nucleus warnings (² and fullwidth ２)
+    assert d.warning_count == 4

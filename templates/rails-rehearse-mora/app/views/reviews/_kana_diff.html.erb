@@ -44,7 +44,7 @@
   <% end %>
 
   <div class="mora-diff-row" role="group" aria-label="Character-by-character kana comparison" lang="ja">
-    <%# Mora::Kana.diff#to_html escapes kana text and outputs accessible spans with data-kind/aria-label %>
+    <%# Trust boundary: raw expects sanitized HTML directly from Mora::Kana.diff#to_html, never unescaped user input. %>
     <%= raw grade[:html] %>
   </div>
 
@@ -60,7 +60,7 @@
 
   <% if local_assigns[:pitch_svg].present? %>
     <figure class="mora-pitch-figure" aria-label="Pitch accent contour">
-      <%# SVG is generated server-side by mora-speech with role="img", <title>, and <desc> %>
+      <%# Trust boundary: raw expects server-escaped SVG directly from mora-speech POST /v1/pitch/contour. %>
       <%= raw pitch_svg %>
     </figure>
   <% end %>

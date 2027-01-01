@@ -50,9 +50,10 @@ paths:
                   available: [mock, sudachi]
                 accent_dict:
                   loaded: true
-                  path: /data/accents.tsv
-                  entry_count: 15
+                  path: accents.tsv
+                  entry_count: 18
                   warning_count: 0
+                  error: null
                 tts:
                   default_engine: mock
                   available_engines: [mock, voicevox, aivisspeech]
@@ -146,7 +147,7 @@ paths:
               theme: light
       responses:
         "200":
-          description: Pitch contour steps and inline SVG diagram.
+          description: 'Pitch contour steps and inline SVG diagram (returns `pattern: "unknown"` and `source: "none"` when no accent override or dictionary entry matches).'
           content:
             application/json:
               schema:
@@ -175,12 +176,6 @@ paths:
                     is_particle: true
                     is_downstep: false
                 svg: "<svg role=\"img\" viewBox=\"0 0 140 88\" xmlns=\"http://www.w3.org/2000/svg\"><title>はし (箸): atamadaka</title><desc>はし (箸): atamadaka pattern, downstep after mora 1</desc></svg>"
-        "404":
-          description: Reading was not found when an accent lookup was strictly required.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
         "422":
           description: Request validation error.
           content:
@@ -280,6 +275,8 @@ components:
             warning_count:
               type: integer
               minimum: 0
+            error:
+              type: [string, "null"]
         tts:
           type: object
           required: [default_engine, available_engines, cache_dir, cache_entries, ffmpeg_available]
@@ -305,7 +302,8 @@ components:
         text:
           type: string
           minLength: 1
-          description: Input Japanese text to tokenize.
+          maxLength: 2000
+          description: Input Japanese text to tokenize (must not be whitespace-only).
         engine:
           type: [string, "null"]
           enum: [sudachi, ginza, pyopenjtalk, mock, null]
@@ -373,16 +371,20 @@ components:
         reading:
           type: string
           minLength: 1
-          description: Kana reading (hiragana or katakana) of the word.
+          maxLength: 256
+          description: Kana reading (hiragana or katakana) of the word (must not be whitespace-only).
         surface:
           type: [string, "null"]
+          maxLength: 256
           description: Optional kanji/written surface form for accessibility labels.
         accent:
           type: [integer, "null"]
           minimum: 0
+          maximum: 200
           description: Explicit pitch-accent nucleus (0 = heiban, 1..N = downstep mora). Overrides BYO dict.
         particle:
           type: string
+          maxLength: 16
           default: が
           description: Trailing particle rendered as a hollow dashed node (empty string omits particle).
         theme:
@@ -460,17 +462,19 @@ components:
         text:
           type: string
           minLength: 1
-          description: Japanese text or reading to synthesize.
+          maxLength: 2000
+          description: Japanese text or reading to synthesize (must not be whitespace-only).
         engine:
           type: [string, "null"]
           enum: [mock, voicevox, aivisspeech, null]
           description: Optional TTS backend override.
         speaker:
           type: [integer, string, "null"]
-          description: Optional backend-specific speaker ID.
+          description: Optional backend-specific speaker ID (non-negative integer for VOICEVOX/AivisSpeech).
         pitch_accent:
           type: [integer, "null"]
           minimum: 0
+          maximum: 200
           description: Optional pitch-accent nucleus hint used by the mock synthesizer and cache key.
         normalize:
           type: boolean

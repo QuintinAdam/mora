@@ -68,12 +68,16 @@ class AccentDictionary:
         return self.by_reading.get(norm_reading)
 
     def status(self) -> dict[str, object]:
-        """Serialize summary stats for ``GET /health``."""
+        """Serialize summary stats for ``GET /health`` without leaking full host paths."""
+        load_error: str | None = None
+        if not self.loaded and self.warnings:
+            load_error = self.warnings[0].reason
         return {
             "loaded": self.loaded,
-            "path": self.path,
+            "path": Path(self.path).name if self.path else None,
             "entry_count": self.entry_count,
             "warning_count": self.warning_count,
+            "error": load_error,
         }
 
 
@@ -84,7 +88,7 @@ def _parse_nuclei(raw: str) -> tuple[int, tuple[int, ...]] | None:
         return None
     values: list[int] = []
     for part in parts:
-        if not part.isdigit():
+        if not (part.isascii() and part.isdigit()):
             return None
         values.append(int(part))
     primary = values[0]
@@ -126,28 +130,52 @@ def load_accent_dictionary(path_str: str | Path | None) -> AccentDictionary:
         return AccentDictionary()
 
     path = Path(path_str)
+    label = path.name or "accent_dict"
     if not path.exists() or not path.is_file():
         warning = AccentWarning(
             line_number=0,
             raw_line="",
-            reason=f"Accent dictionary file not found: {path}",
+            reason=f"Accent dictionary file not found: {label}",
         )
         logger.warning(warning.reason)
-        return AccentDictionary(path=str(path), loaded=False, warnings=[warning])
+        return AccentDictionary(path=label, loaded=False, warnings=[warning])
 
-    raw_text = path.read_text(encoding="utf-8")
+    try:
+        raw_text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        warning = AccentWarning(
+            line_number=0,
+            raw_line="",
+            reason=f"Failed to read accent dictionary '{label}': {type(exc).__name__}",
+        )
+        logger.warning(warning.reason)
+        return AccentDictionary(path=label, loaded=False, warnings=[warning])
+
     lines = raw_text.splitlines()
     sample_lines = [ln for ln in lines if ln.strip() and not ln.lstrip().startswith("#")][:5]
     delimiter = _detect_delimiter(path, sample_lines)
+    reader_kwargs: dict[str, object] = {"delimiter": delimiter}
+    if delimiter == "\t":
+        reader_kwargs["quoting"] = csv.QUOTE_NONE
 
-    dictionary = AccentDictionary(path=str(path), loaded=True)
+    dictionary = AccentDictionary(path=label, loaded=True)
 
     for line_number, raw_line in enumerate(lines, start=1):
         stripped = raw_line.strip()
         if not stripped or stripped.startswith("#"):
             continue
 
-        row = next(csv.reader([raw_line], delimiter=delimiter))
+        try:
+            row = next(csv.reader([raw_line], **reader_kwargs))
+        except csv.Error as exc:
+            warning = AccentWarning(
+                line_number=0,
+                raw_line="",
+                reason=f"Failed to parse accent dictionary '{label}': {type(exc).__name__}",
+            )
+            logger.warning(warning.reason)
+            return AccentDictionary(path=label, loaded=False, warnings=[warning])
+
         row = [cell.strip() for cell in row]
 
         if len(row) == 2:
@@ -192,8 +220,31 @@ def load_accent_dictionary(path_str: str | Path | None) -> AccentDictionary:
         primary, alts = parsed
         entry = AccentEntry(reading=norm_reading, accent=primary, alts=alts, surface=surface)
         if surface is not None:
-            dictionary.by_surface_reading[(surface, norm_reading)] = entry
+            key = (surface, norm_reading)
+            if key in dictionary.by_surface_reading:
+                warning = AccentWarning(
+                    line_number=line_number,
+                    raw_line=raw_line,
+                    reason=(
+                        f"Duplicate entry for ({surface}, {norm_reading}); "
+                        "overwriting previous value"
+                    ),
+                )
+                dictionary.warnings.append(warning)
+                logger.warning("Accent dict line %d: %s", line_number, warning.reason)
+            dictionary.by_surface_reading[key] = entry
         else:
+            if norm_reading in dictionary.by_reading:
+                warning = AccentWarning(
+                    line_number=line_number,
+                    raw_line=raw_line,
+                    reason=(
+                        f"Duplicate entry for reading '{norm_reading}'; "
+                        "overwriting previous value"
+                    ),
+                )
+                dictionary.warnings.append(warning)
+                logger.warning("Accent dict line %d: %s", line_number, warning.reason)
             dictionary.by_reading[norm_reading] = entry
 
     return dictionary

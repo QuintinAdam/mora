@@ -3,6 +3,7 @@
 
 require "json"
 require "net/http"
+require "openssl"
 require "uri"
 
 module Mora
@@ -64,7 +65,7 @@ module Mora
 
         response = perform_post_json("/v1/tts", payload)
         AudioResult.new(
-          bytes: response.body.b,
+          bytes: response.body.to_s.b,
           cache_status: response["x-mora-cache"],
           content_type: response["content-type"],
           engine: response["x-mora-engine"],
@@ -75,7 +76,15 @@ module Mora
       private
 
       def build_uri(path)
-        URI.parse("#{@base_url}#{path}")
+        normalized_path = path.start_with?("/") ? path : "/#{path}"
+        uri = URI.parse("#{@base_url}#{normalized_path}")
+        unless %w[http https].include?(uri.scheme) && uri.host && !uri.host.empty?
+          raise ArgumentError, "mora-speech base_url must use http or https with a valid host: #{@base_url.inspect}"
+        end
+
+        uri
+      rescue URI::InvalidURIError => e
+        raise ArgumentError, "Invalid mora-speech base_url #{@base_url.inspect}: #{e.message}"
       end
 
       def perform_get(path)
@@ -103,7 +112,7 @@ module Mora
         response = http.request(request)
         handle_response_errors!(response)
         response
-      rescue SystemCallError, SocketError, IOError, Timeout::Error, Net::HTTPError => e
+      rescue SystemCallError, SocketError, IOError, Timeout::Error, Net::HTTPError, OpenSSL::SSL::SSLError => e
         raise ConnectionError, "Failed to reach mora-speech at #{uri}: #{e.message}"
       end
 
@@ -139,7 +148,7 @@ module Mora
       end
 
       def parse_json(response)
-        JSON.parse(response.body)
+        JSON.parse(response.body.to_s)
       rescue JSON::ParserError => e
         raise APIError.new(
           "Invalid JSON response from mora-speech: #{e.message}",

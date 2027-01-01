@@ -6,6 +6,8 @@ Part of the [Mora Suite](https://github.com/QuintinAdam/mora).
 
 ## Installation
 
+> **Pre-publish note:** `@mora-jp/speech` is currently pre-1.0 and may not yet be published to npm. Until release, build locally from `packages/mora-speech/ts` (`pnpm install --frozen-lockfile && pnpm build`).
+
 ```bash
 npm install @mora-jp/speech
 # or

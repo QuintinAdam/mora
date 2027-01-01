@@ -36,15 +36,19 @@ uv sync --extra openjtalk   # pyopenjtalk-plus frontend hook
 
 ## Environment Variables
 
-| Variable | Default | Description |
+| Variable | Default (Python / Docker) | Description |
 | --- | --- | --- |
-| `MORA_NLP_ENGINE` | `sudachi` | Default tokenizer: `sudachi`, `ginza`, `pyopenjtalk`, or `mock` |
-| `MORA_TTS_ENGINE` | `mock` | Default TTS backend: `mock`, `voicevox`, or `aivisspeech` |
-| `MORA_TTS_CACHE_DIR` | `/var/cache/mora/tts` | Directory for SHA-256 content-addressed `.wav` cache |
-| `MORA_ACCENT_DICT_PATH` | *(unset)* | Path to a user-supplied UTF-8 TSV or CSV pitch-accent file |
-| `MORA_VOICEVOX_URL` | `http://voicevox:50021` | Local VOICEVOX Engine URL |
-| `MORA_AIVISSPEECH_URL` | `http://aivisspeech:10101` | Local AivisSpeech Engine URL |
-| `MORA_CORS_ORIGINS` | *(empty / disabled)* | Comma-separated allowed CORS origins |
+| `MORA_NLP_ENGINE` | `sudachi` if installed else `mock` / `sudachi` | Default tokenizer: `sudachi`, `ginza`, `pyopenjtalk`, or `mock` |
+| `MORA_TTS_ENGINE` | `mock` / `mock` | Default TTS backend: `mock`, `voicevox`, or `aivisspeech` |
+| `MORA_TTS_CACHE_DIR` | *(unset / disabled)* / `/var/cache/mora/tts` | Directory for SHA-256 content-addressed `.wav` cache |
+| `MORA_ACCENT_DICT_PATH` | *(unset)* | Direct path to a user-supplied UTF-8 TSV or CSV pitch-accent file (used by the Python server) |
+| `MORA_ACCENT_DICT_DIR` | `./mora-data` *(Docker Compose)* | Host directory mounted read-only to `/data` |
+| `MORA_ACCENT_DICT_FILE` | *(unset / Docker Compose)* | Filename inside `MORA_ACCENT_DICT_DIR`, mapped to `MORA_ACCENT_DICT_PATH=/data/<file>` |
+| `MORA_VOICEVOX_URL` | `http://localhost:50021` / `http://voicevox:50021` | Local VOICEVOX Engine URL |
+| `MORA_AIVISSPEECH_URL` | `http://localhost:10101` / `http://aivisspeech:10101` | Local AivisSpeech Engine URL |
+| `MORA_CORS_ORIGINS` | *(empty / disabled)* | Comma-separated allowed CORS origins (exposes `X-Mora-Cache`, `X-Mora-Engine`, `X-Mora-Cache-Key`) |
+
+Docker Compose binds published sidecar ports to `127.0.0.1` by default so the server is only reachable locally.
 
 ## BYO Pitch-Accent Dictionary Format
 

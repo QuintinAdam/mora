@@ -6,6 +6,8 @@ Part of the [Mora Suite](https://github.com/QuintinAdam/mora).
 
 ## Installation
 
+> **Pre-publish note:** `mora-speech` is currently pre-1.0 and may not yet be published to RubyGems. Until release, install from a local build or git path pointing to `packages/mora-speech/ruby`.
+
 Add to your `Gemfile`:
 
 ```ruby

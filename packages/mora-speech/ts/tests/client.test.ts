@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it, vi } from "vitest";
 import {
+  MoraSpeechApiError,
   MoraSpeechClient,
   MoraSpeechConnectionError,
   MoraSpeechNotFoundError,
@@ -173,5 +174,84 @@ describe("MoraSpeechClient", () => {
       fetch: vi.fn().mockRejectedValue(new TypeError("fetch failed")),
     });
     await expect(clientNet.health()).rejects.toThrow(MoraSpeechConnectionError);
+
+    const client500 = new MoraSpeechClient({
+      fetch: vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ detail: "boom", code: "internal_error" }), { status: 500 }),
+      ),
+    });
+    const err500 = await client500.health().catch((e: unknown) => e);
+    expect(err500).toBeInstanceOf(MoraSpeechApiError);
+    expect(err500).not.toBeInstanceOf(MoraSpeechServiceUnavailableError);
+    expect((err500 as MoraSpeechApiError).status).toBe(500);
+
+    const client502 = new MoraSpeechClient({
+      fetch: vi.fn().mockResolvedValue(new Response("Bad Gateway", { status: 502 })),
+    });
+    const err502 = await client502.health().catch((e: unknown) => e);
+    expect(err502).toBeInstanceOf(MoraSpeechApiError);
+    expect((err502 as MoraSpeechApiError).message).toContain("Bad Gateway");
+    expect((err502 as MoraSpeechApiError).code).toBeNull();
+  });
+
+  it("supports timeoutMs abort, base paths, includeRubyHtml: false, and invalid cache header", async () => {
+    const clearSpy = vi.spyOn(globalThis, "clearTimeout");
+    const timeoutFetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          const err = new Error("Aborted");
+          err.name = "AbortError";
+          reject(err);
+        });
+      });
+    });
+
+    const timeoutClient = new MoraSpeechClient({ timeoutMs: 25, fetch: timeoutFetch });
+    await expect(timeoutClient.health()).rejects.toThrow(MoraSpeechConnectionError);
+    expect(clearSpy).toHaveBeenCalled();
+    clearSpy.mockRestore();
+
+    const baseFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ status: "ok" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const baseClient = new MoraSpeechClient({
+      baseUrl: "http://localhost:8000/api/",
+      fetch: baseFetch,
+    });
+    await baseClient.health();
+    expect(baseFetch.mock.calls[0]?.[0]).toBe("http://localhost:8000/api/health");
+
+    const tokFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          text: "雨",
+          engine: "mock",
+          tokens: [],
+          furigana: [],
+          ruby_html: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const tokClient = new MoraSpeechClient({ fetch: tokFetch });
+    const tok = await tokClient.tokenize("雨", { includeRubyHtml: false });
+    expect(tok.ruby_html).toBeNull();
+    expect(JSON.parse(tokFetch.mock.calls[0]?.[1]?.body as string)).toEqual({
+      text: "雨",
+      include_ruby_html: false,
+    });
+
+    const ttsFetch = vi.fn().mockResolvedValue(
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { "Content-Type": "audio/wav", "X-Mora-Cache": "bypass" },
+      }),
+    );
+    const ttsClient = new MoraSpeechClient({ fetch: ttsFetch });
+    const audio = await ttsClient.tts("あ");
+    expect(audio.cacheStatus).toBeNull();
   });
 });

@@ -23,10 +23,12 @@ export const DEFAULT_BASE_URL = "http://localhost:8000";
 export class MoraSpeechClient {
   readonly baseUrl: string;
   private readonly fetchImpl: typeof globalThis.fetch;
+  private readonly timeoutMs: number | undefined;
 
   constructor(options: MoraSpeechClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
+    this.timeoutMs = options.timeoutMs;
   }
 
   async health(): Promise<HealthResponse> {
@@ -120,14 +122,33 @@ export class MoraSpeechClient {
 
   private async request(path: string, init: RequestInit): Promise<Response> {
     const url = `${this.baseUrl}${path}`;
+    const hasTimeout =
+      this.timeoutMs !== undefined && Number.isFinite(this.timeoutMs) && this.timeoutMs > 0;
+    const controller = hasTimeout ? new AbortController() : undefined;
+    const timeoutId =
+      hasTimeout && controller !== undefined
+        ? setTimeout(() => controller.abort(), this.timeoutMs)
+        : undefined;
+    const requestInit: RequestInit =
+      controller !== undefined ? { ...init, signal: controller.signal } : init;
+
     let response: Response;
     try {
-      response = await this.fetchImpl(url, init);
+      response = await this.fetchImpl(url, requestInit);
     } catch (cause) {
       const msg = cause instanceof Error ? cause.message : String(cause);
-      throw new MoraSpeechConnectionError(`Failed to reach mora-speech at ${url}: ${msg}`, {
-        cause,
-      });
+      const isTimeout =
+        controller?.signal.aborted === true ||
+        (cause instanceof Error && cause.name === "AbortError");
+      const detail =
+        isTimeout && hasTimeout
+          ? `Request to mora-speech at ${url} timed out after ${this.timeoutMs}ms`
+          : `Failed to reach mora-speech at ${url}: ${msg}`;
+      throw new MoraSpeechConnectionError(detail, { cause });
+    } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
     }
 
     if (response.ok) {

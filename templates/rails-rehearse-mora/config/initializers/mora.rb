@@ -38,10 +38,11 @@ module MoraConfig
       @speech_client ||= build_speech_client
     end
 
-    def build_speech_client(base_url: speech_url, timeout: self.timeout)
+    def build_speech_client(base_url: speech_url, open_timeout: timeout, read_timeout: timeout)
       Mora::Speech::Client.new(
         base_url: base_url,
-        timeout: timeout
+        open_timeout: open_timeout,
+        read_timeout: read_timeout
       )
     end
 

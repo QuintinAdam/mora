@@ -103,4 +103,5 @@ export interface TtsAudioResult {
 export interface MoraSpeechClientOptions {
   baseUrl?: string;
   fetch?: typeof globalThis.fetch;
+  timeoutMs?: number;
 }

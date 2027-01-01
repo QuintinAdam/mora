@@ -45,7 +45,17 @@ def test_furigana_alignment_and_html_escaping():
     assert render_ruby_html(spans) == "<ruby>食<rt>た</rt></ruby>べる"
 
     escaped = render_ruby_html(align_furigana("<日本語>", "にほんご"))
-    assert "&lt;" in escaped and "<script>" not in escaped
+    assert escaped == "&lt;<ruby>日本語<rt>にほんご</rt></ruby>&gt;"
+    assert "<script>" not in escaped
+
+    emoji_spans = align_furigana("🎉食べる✨", "たべる")
+    assert [(s.surface, s.reading, s.is_kanji) for s in emoji_spans] == [
+        ("🎉", "🎉", False),
+        ("食", "た", True),
+        ("べる", "べる", False),
+        ("✨", "✨", False),
+    ]
+    assert render_ruby_html(emoji_spans) == "🎉<ruby>食<rt>た</rt></ruby>べる✨"
 
 
 def test_tokenize_mock_and_ruby_html(client: TestClient):
@@ -171,3 +181,144 @@ def test_unavailable_nlp_engine_returns_503(client: TestClient):
     resp = client.post("/v1/tokenize", json={"text": "あめ", "engine": missing})
     assert resp.status_code == 503
     assert resp.json()["code"] == "engine_unavailable"
+
+
+def test_tokenize_mock_preserves_common_greeting(client: TestClient):
+    resp = client.post("/v1/tokenize", json={"text": "こんにちは", "engine": "mock"})
+    assert resp.status_code == 200
+    tokens = resp.json()["tokens"]
+    assert len(tokens) == 1
+    assert tokens[0]["surface"] == "こんにちは"
+
+
+def test_request_size_limits_and_whitespace_rejected(client: TestClient):
+    assert client.post("/v1/tokenize", json={"text": "   "}).status_code == 422
+    assert client.post("/v1/tokenize", json={"text": "あ" * 2001}).status_code == 422
+    assert client.post("/v1/pitch/contour", json={"reading": " \t "}).status_code == 422
+    assert client.post("/v1/pitch/contour", json={"reading": "あ" * 257}).status_code == 422
+    assert client.post(
+        "/v1/pitch/contour",
+        json={"reading": "はし", "surface": "箸" * 257},
+    ).status_code == 422
+    assert client.post(
+        "/v1/pitch/contour",
+        json={"reading": "はし", "particle": "が" * 17},
+    ).status_code == 422
+    assert (
+        client.post("/v1/pitch/contour", json={"reading": "はし", "accent": 201}).status_code == 422
+    )
+    assert client.post("/v1/tts", json={"text": "   "}).status_code == 422
+    assert client.post("/v1/tts", json={"text": "あ" * 2001}).status_code == 422
+    assert client.post("/v1/tts", json={"text": "あ", "pitch_accent": 201}).status_code == 422
+
+
+def test_tts_non_numeric_speaker_returns_422(client: TestClient):
+    resp = client.post(
+        "/v1/tts",
+        json={"text": "あめ", "engine": "voicevox", "speaker": "zundamon"},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "validation_error"
+
+
+def test_tts_mock_normalizes_speaker_in_cache_key_and_writes_atomically(
+    client: TestClient,
+    tmp_path: Path,
+):
+    first = client.post("/v1/tts", json={"text": "ねこ", "engine": "mock", "speaker": 1})
+    second = client.post("/v1/tts", json={"text": "ねこ", "engine": "mock", "speaker": 99})
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.headers["x-mora-cache"] == "miss"
+    assert second.headers["x-mora-cache"] == "hit"
+    assert first.headers["x-mora-cache-key"] == second.headers["x-mora-cache-key"]
+    cache_files = list((tmp_path / "tts_cache").iterdir())
+    assert len(cache_files) == 1
+    assert cache_files[0].suffix == ".wav"
+
+
+def test_tts_invalid_backend_json_returns_503(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    import httpx
+
+    class FakeResponse:
+        content = b""
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> object:
+            raise ValueError("invalid json")
+
+    class FakeClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def post(self, *_args, **_kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(httpx, "Client", FakeClient)
+    resp = client.post("/v1/tts", json={"text": "あめ", "engine": "voicevox", "speaker": 1})
+    assert resp.status_code == 503
+    assert resp.json()["code"] == "tts_unavailable"
+
+
+def test_cors_expose_headers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("MORA_CORS_ORIGINS", "http://localhost:3000")
+    monkeypatch.setenv("MORA_TTS_CACHE_DIR", str(tmp_path / "tts_cache"))
+    monkeypatch.setenv("MORA_NLP_ENGINE", "mock")
+    monkeypatch.setenv("MORA_TTS_ENGINE", "mock")
+    monkeypatch.delenv("MORA_ACCENT_DICT_PATH", raising=False)
+    app = create_app()
+    cors_client = TestClient(app)
+    resp = cors_client.post(
+        "/v1/tts",
+        json={"text": "あめ", "engine": "mock"},
+        headers={"Origin": "http://localhost:3000"},
+    )
+    assert resp.status_code == 200
+    exposed = {
+        h.strip().lower()
+        for h in resp.headers.get("access-control-expose-headers", "").split(",")
+        if h.strip()
+    }
+    assert {"x-mora-cache", "x-mora-engine", "x-mora-cache-key"}.issubset(exposed)
+
+
+def test_health_degraded_on_missing_dict_and_engine_mismatch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    missing_path = tmp_path / "secret_dir" / "missing.tsv"
+    monkeypatch.setenv("MORA_ACCENT_DICT_PATH", str(missing_path))
+    monkeypatch.setenv("MORA_NLP_ENGINE", "nonexistent_engine")
+    monkeypatch.setenv("MORA_TTS_ENGINE", "mock")
+    app = create_app()
+    c = TestClient(app)
+    data = c.get("/health").json()
+    assert data["status"] == "degraded"
+    assert data["accent_dict"]["loaded"] is False
+    assert data["accent_dict"]["path"] == "missing.tsv"
+    assert "secret_dir" not in data["accent_dict"]["path"]
+    assert "secret_dir" not in (data["accent_dict"]["error"] or "")
+    # /health default matches what /v1/tokenize uses when engine is omitted
+    tok = c.post("/v1/tokenize", json={"text": "こんにちは"})
+    assert tok.status_code == 200
+    assert tok.json()["engine"] == data["nlp_engines"]["default"]
+
+
+def test_openapi_has_nested_health_models(client: TestClient):
+    schema = client.get("/openapi.json").json()
+    schemas = schema["components"]["schemas"]
+    assert "NlpEnginesHealth" in schemas
+    assert "AccentDictHealth" in schemas
+    assert "TtsHealth" in schemas
+    assert schemas["TokenizeRequest"]["properties"]["text"]["maxLength"] == 2000

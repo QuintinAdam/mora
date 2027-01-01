@@ -18,7 +18,7 @@ Clean-room Japanese NLP, furigana alignment, themeable pitch-accent SVG contours
 
 - `GET /health` — liveness, active NLP/TTS engines, BYO accent dictionary count, cache stats.
 - `POST /v1/tokenize` — morphological tokens, lemmas, POS, readings, furigana spans, optional `<ruby>` HTML.
-- `POST /v1/pitch/contour` — accent class (`heiban`, `atamadaka`, `nakadaka`, `odaka`, `unknown`), `H`/`L` steps, and accessible inline SVG (`light` or `dark`).
+- `POST /v1/pitch/contour` — accent class (`heiban`, `atamadaka`, `nakadaka`, `odaka`, `unknown`), `H`/`L` steps, and accessible inline SVG (`light`, `dark`, or `monochrome`).
 - `POST /v1/tts` — SHA-256 cached WAV synthesis (`mock`, `voicevox`, or `aivisspeech`) with optional `ffmpeg` loudness normalization.
 
 ## Clean-Room Policy

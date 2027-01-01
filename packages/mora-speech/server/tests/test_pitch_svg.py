@@ -92,6 +92,7 @@ def test_svg_themes_geometry_and_xml_validity(theme, node_color, downstep_color)
     desc = root.find(f"{ns}desc")
     assert title is not None and "はし (箸)" in title.text
     assert desc is not None and "downstep after mora 1" in desc.text
+    assert root.attrib["aria-labelledby"] == f"{title.attrib['id']} {desc.attrib['id']}"
 
     circles = root.findall(f"{ns}circle")
     assert len(circles) == 3
@@ -107,6 +108,12 @@ def test_svg_themes_geometry_and_xml_validity(theme, node_color, downstep_color)
     assert len(downstep_lines) == 1
     assert downstep_lines[0].attrib["stroke"] == downstep_color
 
+    downstep_hooks = [
+        el for el in root.findall(f"{ns}path") if el.attrib.get("class") == "mora-downstep-hook"
+    ]
+    assert len(downstep_hooks) == 1
+    assert downstep_hooks[0].attrib["stroke"] == downstep_color
+
 
 def test_svg_escapes_xml_special_characters():
     _, pattern, steps = build_pitch_steps("はし", accent=1, particle="")
@@ -115,10 +122,52 @@ def test_svg_escapes_xml_special_characters():
         steps=steps,
         pattern=pattern,
         accent=1,
-        surface='<script>"&"</script>',
+        surface='<script>"&\'</script>',
         theme="light",
     )
     assert "<script>" not in svg
+    assert "&quot;" in svg
+    assert "&apos;" in svg
     root = ET.fromstring(svg)
     ns = "{http://www.w3.org/2000/svg}"
-    assert '<script>"&"</script>' in root.find(f"{ns}title").text
+    assert '<script>"&\'</script>' in root.find(f"{ns}title").text
+
+
+def test_svg_empty_reading_single_mora_and_unknown_pattern():
+    morae_empty, pat_empty, steps_empty = build_pitch_steps("", accent=None, particle="が")
+    assert morae_empty == []
+    assert pat_empty == "unknown"
+    assert steps_empty == []
+    svg_empty = render_pitch_svg("", steps_empty, pat_empty, None)
+    assert ET.fromstring(svg_empty).attrib["data-pattern"] == "unknown"
+
+    morae_over, pat_over, steps_over = build_pitch_steps("はし", accent=5, particle="が")
+    assert morae_over == ["は", "し"]
+    assert pat_over == "unknown"
+    svg_unknown = render_pitch_svg("はし", steps_over, pat_over, 5, theme="light")
+    root_unknown = ET.fromstring(svg_unknown)
+    ns = "{http://www.w3.org/2000/svg}"
+    polylines = root_unknown.findall(f"{ns}polyline")
+    assert len(polylines) == 1
+    assert polylines[0].attrib["class"] == "mora-contour-unknown"
+    assert polylines[0].attrib["stroke-dasharray"] == "4 4"
+    # Distinct from solid heiban rendering.
+    _, pat_hei, steps_hei = build_pitch_steps("はし", accent=0, particle="が")
+    svg_hei = render_pitch_svg("はし", steps_hei, pat_hei, 0, theme="light")
+    assert polylines[0].attrib["points"] != ET.fromstring(svg_hei).find(f"{ns}polyline").attrib[
+        "points"
+    ]
+
+    _, pat_single_hei, steps_single_hei = build_pitch_steps("え", accent=0, particle="が")
+    assert pat_single_hei == "heiban"
+    assert [(s.mora, s.level, s.is_downstep) for s in steps_single_hei] == [
+        ("え", "L", False),
+        ("が", "H", False),
+    ]
+
+    _, pat_single_atama, steps_single_atama = build_pitch_steps("え", accent=1, particle="が")
+    assert pat_single_atama == "atamadaka"
+    assert [(s.mora, s.level, s.is_downstep) for s in steps_single_atama] == [
+        ("え", "H", True),
+        ("が", "L", False),
+    ]

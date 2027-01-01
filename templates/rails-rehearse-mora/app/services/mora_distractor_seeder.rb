@@ -28,7 +28,8 @@ class MoraDistractorSeeder
   def call
     return [] if @reading.empty? || @count <= 0
 
-    candidates = Mora::Kana.distractors(@reading, count: @count, seed: @seed)
+    normalized_seed = @seed.nil? ? nil : normalize_seed(@seed)
+    candidates = Mora::Kana.distractors(@reading, count: @count, seed: normalized_seed)
     Array(candidates)
       .map(&:to_s)
       .reject { |item| item.empty? || item == @reading }

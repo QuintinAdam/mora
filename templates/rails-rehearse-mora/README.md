@@ -47,7 +47,7 @@ bundle install
 docker compose -f docker-compose.mora.yml up -d
 
 # With your own accent dictionary TSV/CSV (2-col: reading\tnucleus or 3-col: surface\treading\tnucleus)
-MORA_ACCENT_DICT_PATH=/path/to/your_accents.tsv docker compose -f docker-compose.mora.yml up -d
+MORA_ACCENT_DICT_DIR=/path/to/dict-dir MORA_ACCENT_DICT_FILE=your_accents.tsv docker compose -f docker-compose.mora.yml up -d
 
 # With optional local VOICEVOX engine
 docker compose -f docker-compose.mora.yml --profile voicevox up -d

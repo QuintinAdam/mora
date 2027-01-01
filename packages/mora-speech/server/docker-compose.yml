@@ -8,11 +8,8 @@
 #
 # BYO Accent Dictionary:
 #   Place your own UTF-8 TSV or CSV file locally (never commit licensed corpora)
-#   and mount it read-only into /data/accents.tsv, then set MORA_ACCENT_DICT_PATH:
-#     volumes:
-#       - ./my-accents.tsv:/data/accents.tsv:ro
-#     environment:
-#       MORA_ACCENT_DICT_PATH: /data/accents.tsv
+#   in ./mora-data (or set MORA_ACCENT_DICT_DIR) and pass the filename:
+#     MORA_ACCENT_DICT_DIR=./mora-data MORA_ACCENT_DICT_FILE=accents.tsv docker compose up
 
 services:
   mora-speech:
@@ -20,36 +17,36 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       MORA_NLP_ENGINE: ${MORA_NLP_ENGINE:-sudachi}
       MORA_TTS_ENGINE: ${MORA_TTS_ENGINE:-mock}
       MORA_TTS_CACHE_DIR: /var/cache/mora/tts
-      MORA_ACCENT_DICT_PATH: ${MORA_ACCENT_DICT_PATH:-}
+      MORA_ACCENT_DICT_PATH: ${MORA_ACCENT_DICT_FILE:+/data/${MORA_ACCENT_DICT_FILE}}
       MORA_VOICEVOX_URL: ${MORA_VOICEVOX_URL:-http://voicevox:50021}
       MORA_AIVISSPEECH_URL: ${MORA_AIVISSPEECH_URL:-http://aivisspeech:10101}
-      MORA_CORS_ORIGINS: ${MORA_CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      MORA_CORS_ORIGINS: ${MORA_CORS_ORIGINS:-}
     volumes:
       - mora-tts-cache:/var/cache/mora/tts
-      # Uncomment to mount a BYO pitch-accent dictionary:
-      # - ./path/to/your_accents.tsv:/data/accents.tsv:ro
+      - "${MORA_ACCENT_DICT_DIR:-./mora-data}:/data:ro"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 10s
 
   voicevox:
     image: voicevox/voicevox_engine:cpu-latest
     profiles: ["voicevox"]
     ports:
-      - "50021:50021"
+      - "127.0.0.1:50021:50021"
 
   aivisspeech:
     image: ghcr.io/aivis-project/aivisspeech-engine:cpu-latest
     profiles: ["aivisspeech"]
     ports:
-      - "10101:10101"
+      - "127.0.0.1:10101:10101"
 
 volumes:
   mora-tts-cache:

@@ -11,9 +11,10 @@ Visual geometry and color tokens match docs/BRAND_GUIDE.md section 5.1:
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from typing import Literal
-from xml.sax.saxutils import escape as xml_escape
+from xml.sax.saxutils import escape as sax_escape
 
 from mora_speech.kana import segment_morae, to_hiragana
 
@@ -25,9 +26,15 @@ MORA_WIDTH = 36
 PADDING_X = 16
 HIGH_Y = 22
 LOW_Y = 48
+MID_Y = (HIGH_Y + LOW_Y) / 2
 NODE_RADIUS = 5
 LABEL_Y = 74
 SVG_HEIGHT = 88
+
+
+def _xml_escape(value: str) -> str:
+    """Escape XML special characters including double and single quotes."""
+    return sax_escape(value, entities={'"': "&quot;", "'": "&apos;"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,25 +198,42 @@ def render_pitch_svg(
     height = SVG_HEIGHT
 
     title_text, desc_text = _accessibility_text(norm_reading, surface, pattern, accent)
-    esc_title = xml_escape(title_text)
-    esc_desc = xml_escape(desc_text)
-    esc_pattern = xml_escape(pattern)
-    esc_theme = xml_escape(theme)
+    esc_title = _xml_escape(title_text)
+    esc_desc = _xml_escape(desc_text)
+    esc_pattern = _xml_escape(pattern)
+    esc_theme = _xml_escape(theme)
     accent_attr = "" if accent is None else str(accent)
+
+    # Deterministic unique IDs per contour keep inline SVGs cacheable while
+    # scoping aria-labelledby when multiple diagrams appear on the same page.
+    id_seed = "|".join(
+        [
+            norm_reading,
+            surface or "",
+            pattern,
+            accent_attr,
+            theme,
+            "".join(f"{s.mora}:{s.level}:{int(s.is_particle)}" for s in steps),
+        ]
+    )
+    svg_uid = hashlib.sha256(id_seed.encode("utf-8")).hexdigest()[:8]
+    title_id = f"mora-pitch-{svg_uid}-title"
+    desc_id = f"mora-pitch-{svg_uid}-desc"
 
     parts: list[str] = [
         (
             f'<svg xmlns="http://www.w3.org/2000/svg" '
             f'role="img" '
+            f'aria-labelledby="{title_id} {desc_id}" '
             f'width="{width}" height="{height}" '
             f'viewBox="0 0 {width} {height}" '
             f'data-theme="{esc_theme}" '
             f'data-pattern="{esc_pattern}" '
-            f'data-accent="{xml_escape(accent_attr)}" '
+            f'data-accent="{_xml_escape(accent_attr)}" '
             f'font-family="Noto Sans JP, Hiragino Kaku Gothic ProN, sans-serif">'
         ),
-        f"<title>{esc_title}</title>",
-        f"<desc>{esc_desc}</desc>",
+        f'<title id="{title_id}">{esc_title}</title>',
+        f'<desc id="{desc_id}">{esc_desc}</desc>',
         (
             f'<rect x="0" y="0" width="{width}" height="{height}" rx="8" '
             f'fill="{palette.surface}"/>'
@@ -226,38 +250,56 @@ def render_pitch_svg(
     ]
 
     if steps:
+        is_unknown = pattern == "unknown"
         coords: list[tuple[float, float]] = [
             (
                 PADDING_X + MORA_WIDTH * idx + MORA_WIDTH / 2,
-                float(HIGH_Y if step.level == "H" else LOW_Y),
+                float(MID_Y if is_unknown else (HIGH_Y if step.level == "H" else LOW_Y)),
             )
             for idx, step in enumerate(steps)
         ]
 
-        # Base contour polyline connecting all nodes
+        # Base contour polyline: muted dashed flat midline for unknown pitch,
+        # solid Ai Indigo contour for known patterns.
         points_str = " ".join(f"{x:g},{y:g}" for x, y in coords)
-        parts.append(
-            f'<polyline points="{points_str}" fill="none" '
-            f'stroke="{palette.line}" stroke-width="2.5" '
-            f'stroke-linecap="round" stroke-linejoin="round"/>'
-        )
+        if is_unknown:
+            parts.append(
+                f'<polyline class="mora-contour-unknown" points="{points_str}" fill="none" '
+                f'stroke="{palette.muted_text}" stroke-width="2" '
+                f'stroke-dasharray="4 4" stroke-linecap="round" stroke-linejoin="round"/>'
+            )
+        else:
+            parts.append(
+                f'<polyline points="{points_str}" fill="none" '
+                f'stroke="{palette.line}" stroke-width="2.5" '
+                f'stroke-linecap="round" stroke-linejoin="round"/>'
+            )
 
-        # Highlight downstep drop segment in Shu Vermilion
+        # Highlight downstep drop segment and crisp ┐ hook in Shu Vermilion.
         for idx, step in enumerate(steps):
-            if step.is_downstep and idx + 1 < len(coords):
+            if step.is_downstep:
                 x1, y1 = coords[idx]
-                x2, y2 = coords[idx + 1]
+                if idx + 1 < len(coords):
+                    x2, y2 = coords[idx + 1]
+                    parts.append(
+                        f'<line class="mora-downstep" '
+                        f'x1="{x1:g}" y1="{y1:g}" x2="{x2:g}" y2="{y2:g}" '
+                        f'stroke="{palette.downstep}" stroke-width="2.5" '
+                        f'stroke-linecap="round"/>'
+                    )
+                hook_x = x1 + NODE_RADIUS + 2
+                hook_y = y1 - 11
                 parts.append(
-                    f'<line class="mora-downstep" '
-                    f'x1="{x1:g}" y1="{y1:g}" x2="{x2:g}" y2="{y2:g}" '
-                    f'stroke="{palette.downstep}" stroke-width="2.5" '
-                    f'stroke-linecap="round"/>'
+                    f'<path class="mora-downstep-hook" '
+                    f'd="M {hook_x:g} {hook_y:g} h 7 v 9" '
+                    f'fill="none" stroke="{palette.downstep}" stroke-width="2" '
+                    f'stroke-linecap="round" stroke-linejoin="round"/>'
                 )
 
         # Nodes and mora labels
         for idx, step in enumerate(steps):
             cx, cy = coords[idx]
-            label = xml_escape(step.mora)
+            label = _xml_escape(step.mora)
             if step.is_particle:
                 parts.append(
                     f'<circle class="mora-node mora-node-particle" '
@@ -265,6 +307,14 @@ def render_pitch_svg(
                     f'fill="{palette.particle_fill}" '
                     f'stroke="{palette.particle_stroke}" stroke-width="1.75" '
                     f'stroke-dasharray="2.5 2"/>'
+                )
+                label_fill = palette.muted_text
+            elif is_unknown:
+                parts.append(
+                    f'<circle class="mora-node mora-node-unknown" '
+                    f'cx="{cx:g}" cy="{cy:g}" r="{NODE_RADIUS}" '
+                    f'fill="{palette.surface}" '
+                    f'stroke="{palette.muted_text}" stroke-width="1.75"/>'
                 )
                 label_fill = palette.muted_text
             else:
