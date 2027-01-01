@@ -45,7 +45,7 @@ The core `mora-speech` FastAPI sidecar runs with a zero-download deterministic `
 
 Not shipped inside production libraries or runtime containers:
 
-- **Python**: [`hatchling`](https://github.com/pypa/hatchling) (MIT, build backend), [`pytest`](https://github.com/pytest-dev/pytest) (`9.2.0`, MIT), [`ruff`](https://github.com/astral-sh/ruff) (`0.17.8`, MIT).
+- **Python**: [`hatchling`](https://github.com/pypa/hatch) (MIT, build backend), [`pytest`](https://github.com/pytest-dev/pytest) (`9.2.0`, MIT), [`ruff`](https://github.com/astral-sh/ruff) (`0.17.8`, MIT).
 - **TypeScript / Node.js**: [`vite`](https://github.com/vitejs/vite) (`^6.0.7`, MIT), [`tsup`](https://github.com/egoist/tsup) (`^8.3.0` / `^8.5.0`, MIT), [`vitest`](https://github.com/vitest-dev/vitest) (`^2.1.0` / `^3.1.0`, MIT), [`typescript`](https://github.com/microsoft/TypeScript) (`^5.6.0`–`^5.8.0`, Apache-2.0), [`yaml`](https://github.com/eemeli/yaml) (`^2.7.0`, ISC), `@types/node` (MIT).
 - **Ruby**: Standard library `rake` and `minitest` (Ruby / MIT).
 

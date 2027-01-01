@@ -6,7 +6,7 @@
   "author": "Quintin Adam",
   "repository": {
     "type": "git",
-    "url": "https://github.com/QuintinAdam/mora.git",
+    "url": "git+https://github.com/QuintinAdam/mora.git",
     "directory": "packages/mora-kana/ts"
   },
   "homepage": "https://github.com/QuintinAdam/mora",

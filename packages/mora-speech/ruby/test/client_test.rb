@@ -57,6 +57,8 @@ class MoraSpeechClientTest < Minitest::Test
     socket.write("Content-Length: #{resp_body.bytesize}\r\n")
     socket.write("Connection: close\r\n\r\n")
     socket.write(resp_body)
+  rescue Errno::EPIPE, Errno::ECONNRESET, IOError
+    # Expected when a client disconnects early (e.g. read-timeout test).
   ensure
     socket.close if socket && !socket.closed?
   end

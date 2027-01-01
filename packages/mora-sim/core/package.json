@@ -6,7 +6,7 @@
   "author": "Quintin Adam",
   "repository": {
     "type": "git",
-    "url": "https://github.com/QuintinAdam/mora.git",
+    "url": "git+https://github.com/QuintinAdam/mora.git",
     "directory": "packages/mora-sim/core"
   },
   "homepage": "https://github.com/QuintinAdam/mora",
@@ -27,7 +27,7 @@
     }
   },
   "bin": {
-    "mora-sim": "./dist/cli.js"
+    "mora-sim": "dist/cli.js"
   },
   "files": [
     "dist",
