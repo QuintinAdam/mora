@@ -1,0 +1,93 @@
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="476" viewBox="0 0 980 476" role="img" aria-labelledby="pitch-gallery-title pitch-gallery-desc">
+  <title id="pitch-gallery-title">Mora Pitch-Accent SVG Gallery</title>
+  <desc id="pitch-gallery-desc">Five Japanese pitch-accent contours rendered directly by mora_speech.pitch_svg: hashi (bridge, odaka 2), hashi (chopsticks, atamadaka 1), hashi (edge, heiban 0), nihongo (heiban 0), and tamago (nakadaka 2).</desc>
+
+  <!-- Washi Bone Outer Frame -->
+  <rect x="1" y="1" width="978" height="474" rx="18" fill="#F7F4EE" stroke="#D8D0C2" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <rect x="24" y="22" width="4" height="36" rx="2" fill="#C83E2B"/>
+  <text x="38" y="38" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="700" fill="#1A1917" letter-spacing="-0.01em">Tokyo Pitch-Accent Pattern Gallery</text>
+  <text x="38" y="56" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" fill="#5C5852">Generated directly from mora_speech.pitch_svg.render_pitch_svg() · accessible inline SVGs</text>
+
+  <!-- Legend (top right) -->
+  <g transform="translate(656, 31)" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#5C5852">
+    <circle cx="8" cy="8" r="4.5" fill="#24406A"/>
+    <text x="19" y="12">Word mora</text>
+    <circle cx="100" cy="8" r="4.5" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.6" stroke-dasharray="2.2 1.8"/>
+    <text x="111" y="12">Particle (が)</text>
+    <line x1="200" y1="3" x2="216" y2="13" stroke="#C83E2B" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="223" y="12">Downstep (┐)</text>
+  </g>
+
+  <g data-surface="橋" data-reading="はし" data-pattern="odaka" data-accent="2">
+    <rect x="24" y="78" width="296" height="168" rx="12" fill="#FFFFFF" stroke="#D8D0C2" stroke-width="1.25"/>
+    <text x="42" y="110" font-family="Noto Sans JP, Hiragino Kaku Gothic ProN, sans-serif" font-size="22" font-weight="700" fill="#1A1917">橋</text>
+    <text x="72" y="108" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#5C5852">bridge</text>
+    <rect x="226" y="91" width="78" height="22" rx="11" fill="#FBEAE7"/>
+    <text x="265.0" y="106" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#C83E2B">odaka · 2</text>
+    <line x1="40" y1="120" x2="304" y2="120" stroke="#EAE4D9" stroke-width="1"/>
+    <g transform="translate(102, 126)">
+      <rect x="0" y="0" width="140" height="88" rx="8" fill="#FFFFFF" /><line x1="16" y1="22" x2="124" y2="22" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><line x1="16" y1="48" x2="124" y2="48" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><polyline points="34,48 70,22 106,48" fill="none" stroke="#24406A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /><line class="mora-downstep" x1="70" y1="22" x2="106" y2="48" stroke="#C83E2B" stroke-width="2.5" stroke-linecap="round" /><circle class="mora-node" cx="34" cy="48" r="5" fill="#24406A" /><text x="34" y="74" text-anchor="middle" font-size="16" fill="#1A1917">は</text><circle class="mora-node" cx="70" cy="22" r="5" fill="#24406A" /><text x="70" y="74" text-anchor="middle" font-size="16" fill="#1A1917">し</text><circle class="mora-node mora-node-particle" cx="106" cy="48" r="5" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.75" stroke-dasharray="2.5 2" /><text x="106" y="74" text-anchor="middle" font-size="16" fill="#5C5852">が</text>
+      <rect x="0.5" y="0.5" width="139" height="87" rx="8" fill="none" stroke="#EAE4D9" stroke-width="1"/>
+    </g>
+    <text x="172.0" y="232" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" fill="#5C5852">L – H – L  (particle drops)</text>
+  </g>
+  <g data-surface="箸" data-reading="はし" data-pattern="atamadaka" data-accent="1">
+    <rect x="342" y="78" width="296" height="168" rx="12" fill="#FFFFFF" stroke="#D8D0C2" stroke-width="1.25"/>
+    <text x="360" y="110" font-family="Noto Sans JP, Hiragino Kaku Gothic ProN, sans-serif" font-size="22" font-weight="700" fill="#1A1917">箸</text>
+    <text x="390" y="108" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#5C5852">chopsticks</text>
+    <rect x="522" y="91" width="100" height="22" rx="11" fill="#FBEAE7"/>
+    <text x="572.0" y="106" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#C83E2B">atamadaka · 1</text>
+    <line x1="358" y1="120" x2="622" y2="120" stroke="#EAE4D9" stroke-width="1"/>
+    <g transform="translate(420, 126)">
+      <rect x="0" y="0" width="140" height="88" rx="8" fill="#FFFFFF" /><line x1="16" y1="22" x2="124" y2="22" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><line x1="16" y1="48" x2="124" y2="48" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><polyline points="34,22 70,48 106,48" fill="none" stroke="#24406A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /><line class="mora-downstep" x1="34" y1="22" x2="70" y2="48" stroke="#C83E2B" stroke-width="2.5" stroke-linecap="round" /><circle class="mora-node" cx="34" cy="22" r="5" fill="#24406A" /><text x="34" y="74" text-anchor="middle" font-size="16" fill="#1A1917">は</text><circle class="mora-node" cx="70" cy="48" r="5" fill="#24406A" /><text x="70" y="74" text-anchor="middle" font-size="16" fill="#1A1917">し</text><circle class="mora-node mora-node-particle" cx="106" cy="48" r="5" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.75" stroke-dasharray="2.5 2" /><text x="106" y="74" text-anchor="middle" font-size="16" fill="#5C5852">が</text>
+      <rect x="0.5" y="0.5" width="139" height="87" rx="8" fill="none" stroke="#EAE4D9" stroke-width="1"/>
+    </g>
+    <text x="490.0" y="232" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" fill="#5C5852">H – L – L  (initial drop)</text>
+  </g>
+  <g data-surface="端" data-reading="はし" data-pattern="heiban" data-accent="0">
+    <rect x="660" y="78" width="296" height="168" rx="12" fill="#FFFFFF" stroke="#D8D0C2" stroke-width="1.25"/>
+    <text x="678" y="110" font-family="Noto Sans JP, Hiragino Kaku Gothic ProN, sans-serif" font-size="22" font-weight="700" fill="#1A1917">端</text>
+    <text x="708" y="108" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#5C5852">edge</text>
+    <rect x="860" y="91" width="80" height="22" rx="11" fill="#E8EEF6"/>
+    <text x="900.0" y="106" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#24406A">heiban · 0</text>
+    <line x1="676" y1="120" x2="940" y2="120" stroke="#EAE4D9" stroke-width="1"/>
+    <g transform="translate(738, 126)">
+      <rect x="0" y="0" width="140" height="88" rx="8" fill="#FFFFFF" /><line x1="16" y1="22" x2="124" y2="22" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><line x1="16" y1="48" x2="124" y2="48" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><polyline points="34,48 70,22 106,22" fill="none" stroke="#24406A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /><circle class="mora-node" cx="34" cy="48" r="5" fill="#24406A" /><text x="34" y="74" text-anchor="middle" font-size="16" fill="#1A1917">は</text><circle class="mora-node" cx="70" cy="22" r="5" fill="#24406A" /><text x="70" y="74" text-anchor="middle" font-size="16" fill="#1A1917">し</text><circle class="mora-node mora-node-particle" cx="106" cy="22" r="5" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.75" stroke-dasharray="2.5 2" /><text x="106" y="74" text-anchor="middle" font-size="16" fill="#5C5852">が</text>
+      <rect x="0.5" y="0.5" width="139" height="87" rx="8" fill="none" stroke="#EAE4D9" stroke-width="1"/>
+    </g>
+    <text x="808.0" y="232" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" fill="#5C5852">L – H – H  (stays high)</text>
+  </g>
+  <g data-surface="日本語" data-reading="にほんご" data-pattern="heiban" data-accent="0">
+    <rect x="24" y="264" width="455" height="168" rx="12" fill="#FFFFFF" stroke="#D8D0C2" stroke-width="1.25"/>
+    <text x="42" y="296" font-family="Noto Sans JP, Hiragino Kaku Gothic ProN, sans-serif" font-size="22" font-weight="700" fill="#1A1917">日本語</text>
+    <text x="120" y="294" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#5C5852">Japanese</text>
+    <rect x="381" y="277" width="82" height="22" rx="11" fill="#E8EEF6"/>
+    <text x="422.0" y="292" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#24406A">heiban · 0</text>
+    <line x1="40" y1="306" x2="463" y2="306" stroke="#EAE4D9" stroke-width="1"/>
+    <g transform="translate(145.5, 312)">
+      <rect x="0" y="0" width="212" height="88" rx="8" fill="#FFFFFF" /><line x1="16" y1="22" x2="196" y2="22" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><line x1="16" y1="48" x2="196" y2="48" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><polyline points="34,48 70,22 106,22 142,22 178,22" fill="none" stroke="#24406A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /><circle class="mora-node" cx="34" cy="48" r="5" fill="#24406A" /><text x="34" y="74" text-anchor="middle" font-size="16" fill="#1A1917">に</text><circle class="mora-node" cx="70" cy="22" r="5" fill="#24406A" /><text x="70" y="74" text-anchor="middle" font-size="16" fill="#1A1917">ほ</text><circle class="mora-node" cx="106" cy="22" r="5" fill="#24406A" /><text x="106" y="74" text-anchor="middle" font-size="16" fill="#1A1917">ん</text><circle class="mora-node" cx="142" cy="22" r="5" fill="#24406A" /><text x="142" y="74" text-anchor="middle" font-size="16" fill="#1A1917">ご</text><circle class="mora-node mora-node-particle" cx="178" cy="22" r="5" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.75" stroke-dasharray="2.5 2" /><text x="178" y="74" text-anchor="middle" font-size="16" fill="#5C5852">が</text>
+      <rect x="0.5" y="0.5" width="211" height="87" rx="8" fill="none" stroke="#EAE4D9" stroke-width="1"/>
+    </g>
+    <text x="251.5" y="418" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" fill="#5C5852">L – H – H – H – H  (no downstep)</text>
+  </g>
+  <g data-surface="卵" data-reading="たまご" data-pattern="nakadaka" data-accent="2">
+    <rect x="501" y="264" width="455" height="168" rx="12" fill="#FFFFFF" stroke="#D8D0C2" stroke-width="1.25"/>
+    <text x="519" y="296" font-family="Noto Sans JP, Hiragino Kaku Gothic ProN, sans-serif" font-size="22" font-weight="700" fill="#1A1917">卵</text>
+    <text x="549" y="294" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#5C5852">egg</text>
+    <rect x="842" y="277" width="98" height="22" rx="11" fill="#FBEAE7"/>
+    <text x="891.0" y="292" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#C83E2B">nakadaka · 2</text>
+    <line x1="517" y1="306" x2="940" y2="306" stroke="#EAE4D9" stroke-width="1"/>
+    <g transform="translate(640.5, 312)">
+      <rect x="0" y="0" width="176" height="88" rx="8" fill="#FFFFFF" /><line x1="16" y1="22" x2="160" y2="22" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><line x1="16" y1="48" x2="160" y2="48" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 4" /><polyline points="34,48 70,22 106,48 142,48" fill="none" stroke="#24406A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /><line class="mora-downstep" x1="70" y1="22" x2="106" y2="48" stroke="#C83E2B" stroke-width="2.5" stroke-linecap="round" /><circle class="mora-node" cx="34" cy="48" r="5" fill="#24406A" /><text x="34" y="74" text-anchor="middle" font-size="16" fill="#1A1917">た</text><circle class="mora-node" cx="70" cy="22" r="5" fill="#24406A" /><text x="70" y="74" text-anchor="middle" font-size="16" fill="#1A1917">ま</text><circle class="mora-node" cx="106" cy="48" r="5" fill="#24406A" /><text x="106" y="74" text-anchor="middle" font-size="16" fill="#1A1917">ご</text><circle class="mora-node mora-node-particle" cx="142" cy="48" r="5" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.75" stroke-dasharray="2.5 2" /><text x="142" y="74" text-anchor="middle" font-size="16" fill="#5C5852">が</text>
+      <rect x="0.5" y="0.5" width="175" height="87" rx="8" fill="none" stroke="#EAE4D9" stroke-width="1"/>
+    </g>
+    <text x="728.5" y="418" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" fill="#5C5852">L – H – L – L  (mid-word drop)</text>
+  </g>
+
+  <!-- Footer -->
+  <text x="24" y="456" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#5C5852">Hollow dashed trailing particle disambiguates <tspan font-weight="600" fill="#24406A">heiban</tspan> (端が stays high) from <tspan font-weight="600" fill="#C83E2B">odaka</tspan> (橋が drops onto が).</text>
+  <text x="956" y="456" text-anchor="end" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" fill="#6B7280">mora-speech · Washi Light</text>
+</svg>

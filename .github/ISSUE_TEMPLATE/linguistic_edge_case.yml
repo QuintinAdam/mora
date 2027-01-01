@@ -1,0 +1,48 @@
+name: Linguistic Edge Case
+description: Suggest a kana segmentation, romaji, long-vowel, learner diff, confusable, or pitch-accent test vector.
+title: "[Linguistics]: "
+labels: ["linguistics", "spec"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Linguistic Area
+      options:
+        - Mora segmentation (units / mora_count)
+        - Modified Hepburn romaji
+        - Script conversion (Hiragana / Katakana)
+        - Long-vowel detection (starts / pos)
+        - Learner diff alignment / mistake taxonomy
+        - Confusables / distractor generation
+        - Furigana alignment / tokenization
+        - Pitch-accent contour / SVG rendering
+    validations:
+      required: true
+  - type: input
+    id: input_text
+    attributes:
+      label: Input String (Japanese)
+      placeholder: "e.g. パーティー / がっこう vs かこう / 箸 (はし)"
+    validations:
+      required: true
+  - type: textarea
+    id: current_vs_expected
+    attributes:
+      label: Current vs Expected Output
+      description: Show what Mora currently outputs and what you expect (including optional morpheme boundaries/POS or accent nucleus).
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Linguistic Rationale / Source Note
+      description: Brief explanation of the rule or edge case (please do not paste copyrighted dictionary entries).
+    validations:
+      required: false
+  - type: checkboxes
+    id: cleanroom
+    attributes:
+      label: Clean-Room Confirmation
+      options:
+        - label: This example is an everyday/synthetic test vector with no restricted corpus data
+          required: true

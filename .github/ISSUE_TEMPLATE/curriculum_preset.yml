@@ -1,0 +1,50 @@
+name: Curriculum Preset Proposal
+description: Propose a new built-in prerequisite DAG curriculum preset for @mora-jp/sim.
+title: "[Curriculum]: "
+labels: ["curriculum", "enhancement"]
+body:
+  - type: input
+    id: preset_id
+    attributes:
+      label: Preset ID & Title
+      placeholder: "e.g. jlpt-n5-ramp — JLPT N5 Balanced Ramp"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Learning Domain & Goal
+      description: Who is this curriculum preset designed for, and what workload question does it help answer?
+    validations:
+      required: true
+  - type: textarea
+    id: manifest
+    attributes:
+      label: Draft YAML Curriculum Manifest
+      description: Paste a valid acyclic DAG manifest (must pass `mora-sim validate`).
+      render: yaml
+      placeholder: |
+        id: jlpt-n5-ramp
+        name: JLPT N5 Balanced Ramp
+        description: Kana foundation into core N5 grammar and vocabulary
+        stages:
+          - id: kana
+            name: Kana Core
+            cardCount: 150
+            difficulty: 0.9
+          - id: vocab-1
+            name: Core N5 Vocab
+            cardCount: 400
+            requires: [kana]
+            difficulty: 1.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: validation
+    attributes:
+      label: Validation
+      options:
+        - label: Verified DAG is acyclic with `npx @mora-jp/sim validate`
+          required: false
+        - label: Contains zero proprietary/licensed deck contents
+          required: true

@@ -1,0 +1,267 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ruby:
+    name: Ruby (mora-kana & mora-speech SDK)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - name: Test & build mora-kana gem
+        working-directory: packages/mora-kana/ruby
+        run: |
+          set -euo pipefail
+          rake test
+          gem build mora-kana.gemspec
+          ls -lh mora-kana-*.gem
+          rm -f mora-kana-*.gem
+
+      - name: Test & build mora-speech Ruby SDK gem
+        working-directory: packages/mora-speech/ruby
+        run: |
+          set -euo pipefail
+          ruby -Ilib:test test/client_test.rb
+          gem build mora-speech.gemspec
+          ls -lh mora-speech-*.gem
+          rm -f mora-speech-*.gem
+
+  typescript:
+    name: TypeScript (kana, speech, sim core & web)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "10"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check @mora-jp/kana
+        working-directory: packages/mora-kana/ts
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+          pnpm build
+
+      - name: Check @mora-jp/speech
+        working-directory: packages/mora-speech/ts
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+          pnpm build
+
+      - name: Check @mora-jp/sim (core & CLI)
+        working-directory: packages/mora-sim/core
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+          pnpm build
+          node dist/cli.js presets > /dev/null
+
+      - name: Check mora-sim web playground
+        working-directory: packages/mora-sim/web
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm build
+
+      - name: Upload mora-sim web dist artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mora-sim-web-dist
+          path: packages/mora-sim/web/dist
+          retention-days: 1
+          if-no-files-found: error
+
+  python:
+    name: Python (mora-speech server ruff & pytest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "packages/mora-speech/server/uv.lock"
+
+      - name: Install Python 3.12 & dev dependencies
+        working-directory: packages/mora-speech/server
+        run: |
+          set -euo pipefail
+          uv python install 3.12
+          uv sync --frozen --python 3.12 --extra dev
+
+      - name: Ruff lint
+        working-directory: packages/mora-speech/server
+        run: uv run --no-sync ruff check .
+
+      - name: Pytest suite
+        working-directory: packages/mora-speech/server
+        run: uv run --no-sync pytest -v
+
+  docker:
+    name: Docker (mora-speech build & /health smoke check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build mora-speech Docker image
+        run: docker build -t mora-speech:ci packages/mora-speech/server
+
+      - name: Run live /health and API smoke checks
+        run: |
+          set -euo pipefail
+          docker run -d --name mora-speech-ci \
+            -e MORA_NLP_ENGINE=mock \
+            -e MORA_TTS_ENGINE=mock \
+            -p 127.0.0.1:8000:8000 \
+            mora-speech:ci
+
+          ready=0
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health > /tmp/mora-health.json; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" -ne 1 ]]; then
+            docker logs mora-speech-ci
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import json, pathlib
+          data = json.loads(pathlib.Path("/tmp/mora-health.json").read_text())
+          assert data["status"] == "ok", data
+          print("Health OK:", json.dumps(data))
+          PY
+
+          curl -sf -X POST http://127.0.0.1:8000/v1/tokenize \
+            -H "Content-Type: application/json" \
+            -d '{"text":"箸で食べる","engine":"mock","include_ruby_html":true}' | grep -q "ruby_html"
+
+          curl -sf -X POST http://127.0.0.1:8000/v1/pitch/contour \
+            -H "Content-Type: application/json" \
+            -d '{"surface":"箸","reading":"はし","accent":1,"particle":"が","theme":"light"}' | grep -q "atamadaka"
+
+          curl -sf -X POST http://127.0.0.1:8000/v1/tts \
+            -H "Content-Type: application/json" \
+            -d '{"text":"おはよう","engine":"mock","pitch_accent":0}' \
+            --output /tmp/mora-smoke.wav
+          test -s /tmp/mora-smoke.wav
+
+      - name: Cleanup Docker container
+        if: always()
+        run: docker rm -f mora-speech-ci 2>/dev/null || true
+
+  playwright:
+    name: Playwright smoke check (mora-sim web dist)
+    needs: typescript
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download mora-sim web dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mora-sim-web-dist
+          path: dist
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright & run smoke test
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pw-smoke
+          cd /tmp/pw-smoke
+          npm init -y > /dev/null
+          npm install --no-save playwright > /dev/null
+          npx playwright install --with-deps chromium
+
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "${GITHUB_WORKSPACE}/dist" > /tmp/http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "${server_pid}" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:4173/ > /dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+
+          node --input-type=module <<'JS'
+          import { chromium } from "playwright";
+
+          const browser = await chromium.launch();
+          const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+          const errors = [];
+          page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+          page.on("console", (msg) => {
+            if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+          });
+
+          await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
+          const title = await page.title();
+          if (!title.includes("Mora")) {
+            throw new Error(`Unexpected title: ${title}`);
+          }
+          const textLen = await page.evaluate(() => document.body.innerText.trim().length);
+          if (textLen < 100) {
+            throw new Error(`Rendered page text unexpectedly short: ${textLen}`);
+          }
+          if (errors.length > 0) {
+            throw new Error(`Browser errors detected:\n${errors.join("\n")}`);
+          }
+          console.log(`Playwright smoke check passed: "${title}" (${textLen} chars, 0 errors)`);
+          await browser.close();
+          JS

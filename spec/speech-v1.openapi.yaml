@@ -1,0 +1,487 @@
+openapi: 3.1.0
+info:
+  title: Mora Speech API
+  version: 1.0.0
+  summary: Japanese tokenization, furigana alignment, pitch-accent SVG contours, and TTS synthesis.
+  description: |
+    Contract-first HTTP API for the **mora-speech** sidecar in the Mora Suite.
+    Designed for clean-room, BYO-data Japanese language learning applications.
+    No licensed dictionaries or neural voice weights are bundled with this server.
+  license:
+    name: MIT
+    identifier: MIT
+  contact:
+    name: Mora Suite
+    url: https://github.com/QuintinAdam/mora
+
+servers:
+  - url: http://localhost:8000
+    description: Local mora-speech sidecar (default)
+
+tags:
+  - name: System
+    description: Liveness, active engines, and cache diagnostics.
+  - name: NLP
+    description: Morphological tokenization and character-aligned furigana spans.
+  - name: Pitch
+    description: Pitch-accent classification and accessible inline SVG contour rendering.
+  - name: TTS
+    description: Pronunciation synthesis with content-addressed caching.
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Service health and capability report
+      description: Returns server status, available NLP and TTS engines, BYO accent dictionary stats, and cache metrics.
+      responses:
+        "200":
+          description: Server is healthy or operating in degraded mode.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                version: 0.1.0
+                nlp_engines:
+                  default: mock
+                  available: [mock, sudachi]
+                accent_dict:
+                  loaded: true
+                  path: /data/accents.tsv
+                  entry_count: 15
+                  warning_count: 0
+                tts:
+                  default_engine: mock
+                  available_engines: [mock, voicevox, aivisspeech]
+                  cache_dir: /tmp/mora-tts-cache
+                  cache_entries: 4
+                  ffmpeg_available: true
+
+  /v1/tokenize:
+    post:
+      tags: [NLP]
+      operationId: tokenizeText
+      summary: Tokenize Japanese text with furigana spans
+      description: |
+        Performs morphological tokenization, lemmatization, POS tagging, readings,
+        character-aligned furigana spans, and optional escaped `<ruby>` HTML output.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenizeRequest"
+            example:
+              text: 日本語を勉強しています
+              engine: sudachi
+              include_ruby_html: true
+      responses:
+        "200":
+          description: Tokenized output with furigana alignment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenizeResponse"
+              example:
+                text: 日本語を勉強しています
+                engine: sudachi
+                tokens:
+                  - surface: 日本語
+                    lemma: 日本語
+                    reading: にほんご
+                    pos: [名詞, 普通名詞, 一般]
+                    is_oov: false
+                    bunsetsu_index: null
+                  - surface: を
+                    lemma: を
+                    reading: を
+                    pos: [助詞, 格助詞]
+                    is_oov: false
+                    bunsetsu_index: null
+                furigana:
+                  - surface: 日本語
+                    reading: にほんご
+                    is_kanji: true
+                  - surface: を
+                    reading: を
+                    is_kanji: false
+                ruby_html: "<ruby>日本語<rt>にほんご</rt></ruby>を"
+        "422":
+          description: Request validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Requested NLP engine is unavailable in this environment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/pitch/contour:
+    post:
+      tags: [Pitch]
+      operationId: generatePitchContour
+      summary: Classify pitch accent and render accessible SVG contour
+      description: |
+        Segments the reading into morae, resolves the accent nucleus from an explicit override
+        or the configured BYO accent dictionary (`MORA_ACCENT_DICT_PATH`), classifies the contour
+        (`heiban`, `atamadaka`, `nakadaka`, `odaka`, or `unknown`), and returns mora-by-mora H/L
+        steps plus a themed inline SVG diagram.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PitchContourRequest"
+            example:
+              reading: はし
+              surface: 箸
+              accent: 1
+              particle: が
+              theme: light
+      responses:
+        "200":
+          description: Pitch contour steps and inline SVG diagram.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PitchContourResponse"
+              example:
+                surface: 箸
+                reading: はし
+                morae: [は, し]
+                mora_count: 2
+                accent: 1
+                alts: []
+                pattern: atamadaka
+                source: override
+                particle: が
+                steps:
+                  - mora: は
+                    level: H
+                    is_particle: false
+                    is_downstep: true
+                  - mora: し
+                    level: L
+                    is_particle: false
+                    is_downstep: false
+                  - mora: が
+                    level: L
+                    is_particle: true
+                    is_downstep: false
+                svg: "<svg role=\"img\" viewBox=\"0 0 140 88\" xmlns=\"http://www.w3.org/2000/svg\"><title>はし (箸): atamadaka</title><desc>はし (箸): atamadaka pattern, downstep after mora 1</desc></svg>"
+        "404":
+          description: Reading was not found when an accent lookup was strictly required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Request validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/tts:
+    post:
+      tags: [TTS]
+      operationId: synthesizeSpeech
+      summary: Synthesize Japanese pronunciation audio (WAV)
+      description: |
+        Synthesizes 16-bit mono PCM WAV audio using `voicevox`, `aivisspeech`, or the
+        deterministic `mock` synthesizer. Responses are cached by SHA-256 content hash
+        when `MORA_TTS_CACHE_DIR` is configured.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TtsRequest"
+            example:
+              text: にほんご
+              engine: mock
+              speaker: 1
+              pitch_accent: 0
+              normalize: false
+      responses:
+        "200":
+          description: Synthesized WAV audio stream.
+          headers:
+            X-Mora-Cache:
+              description: Indicates whether audio bytes were served from the content-addressed cache.
+              schema:
+                type: string
+                enum: [hit, miss]
+            X-Mora-Engine:
+              description: TTS backend used to synthesize the audio.
+              schema:
+                type: string
+                example: mock
+            X-Mora-Cache-Key:
+              description: SHA-256 hex digest identifying the synthesized request parameters.
+              schema:
+                type: string
+          content:
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+        "422":
+          description: Request validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Requested TTS backend is unreachable or disabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, version, nlp_engines, accent_dict, tts]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+        nlp_engines:
+          type: object
+          required: [default, available]
+          properties:
+            default:
+              type: string
+            available:
+              type: array
+              items:
+                type: string
+        accent_dict:
+          type: object
+          required: [loaded, path, entry_count, warning_count]
+          properties:
+            loaded:
+              type: boolean
+            path:
+              type: [string, "null"]
+            entry_count:
+              type: integer
+              minimum: 0
+            warning_count:
+              type: integer
+              minimum: 0
+        tts:
+          type: object
+          required: [default_engine, available_engines, cache_dir, cache_entries, ffmpeg_available]
+          properties:
+            default_engine:
+              type: string
+            available_engines:
+              type: array
+              items:
+                type: string
+            cache_dir:
+              type: [string, "null"]
+            cache_entries:
+              type: integer
+              minimum: 0
+            ffmpeg_available:
+              type: boolean
+
+    TokenizeRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: Input Japanese text to tokenize.
+        engine:
+          type: [string, "null"]
+          enum: [sudachi, ginza, pyopenjtalk, mock, null]
+          description: Optional NLP engine override. Defaults to server configuration.
+        include_ruby_html:
+          type: boolean
+          default: true
+          description: Whether to include escaped `<ruby>` HTML markup in the response.
+
+    Token:
+      type: object
+      required: [surface, lemma, reading, pos, is_oov, bunsetsu_index]
+      properties:
+        surface:
+          type: string
+        lemma:
+          type: string
+        reading:
+          type: string
+          description: Reading normalized to hiragana.
+        pos:
+          type: array
+          items:
+            type: string
+        is_oov:
+          type: boolean
+        bunsetsu_index:
+          type: [integer, "null"]
+          minimum: 0
+
+    FuriganaSpan:
+      type: object
+      required: [surface, reading, is_kanji]
+      properties:
+        surface:
+          type: string
+        reading:
+          type: string
+        is_kanji:
+          type: boolean
+
+    TokenizeResponse:
+      type: object
+      required: [text, engine, tokens, furigana, ruby_html]
+      properties:
+        text:
+          type: string
+        engine:
+          type: string
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Token"
+        furigana:
+          type: array
+          items:
+            $ref: "#/components/schemas/FuriganaSpan"
+        ruby_html:
+          type: [string, "null"]
+
+    PitchContourRequest:
+      type: object
+      required: [reading]
+      properties:
+        reading:
+          type: string
+          minLength: 1
+          description: Kana reading (hiragana or katakana) of the word.
+        surface:
+          type: [string, "null"]
+          description: Optional kanji/written surface form for accessibility labels.
+        accent:
+          type: [integer, "null"]
+          minimum: 0
+          description: Explicit pitch-accent nucleus (0 = heiban, 1..N = downstep mora). Overrides BYO dict.
+        particle:
+          type: string
+          default: が
+          description: Trailing particle rendered as a hollow dashed node (empty string omits particle).
+        theme:
+          type: string
+          enum: [light, dark, monochrome]
+          default: light
+
+    PitchStep:
+      type: object
+      required: [mora, level, is_particle, is_downstep]
+      properties:
+        mora:
+          type: string
+        level:
+          type: string
+          enum: [H, L]
+        is_particle:
+          type: boolean
+        is_downstep:
+          type: boolean
+
+    PitchContourResponse:
+      type: object
+      required:
+        - surface
+        - reading
+        - morae
+        - mora_count
+        - accent
+        - alts
+        - pattern
+        - source
+        - particle
+        - steps
+        - svg
+      properties:
+        surface:
+          type: [string, "null"]
+        reading:
+          type: string
+        morae:
+          type: array
+          items:
+            type: string
+        mora_count:
+          type: integer
+          minimum: 0
+        accent:
+          type: [integer, "null"]
+          minimum: 0
+        alts:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+        pattern:
+          type: string
+          enum: [heiban, atamadaka, nakadaka, odaka, unknown]
+        source:
+          type: string
+          enum: [override, dictionary, none]
+        particle:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/PitchStep"
+        svg:
+          type: string
+
+    TtsRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: Japanese text or reading to synthesize.
+        engine:
+          type: [string, "null"]
+          enum: [mock, voicevox, aivisspeech, null]
+          description: Optional TTS backend override.
+        speaker:
+          type: [integer, string, "null"]
+          description: Optional backend-specific speaker ID.
+        pitch_accent:
+          type: [integer, "null"]
+          minimum: 0
+          description: Optional pitch-accent nucleus hint used by the mock synthesizer and cache key.
+        normalize:
+          type: boolean
+          default: false
+          description: Apply optional ffmpeg loudnorm (-16 LUFS) when ffmpeg is available.
+
+    ErrorResponse:
+      type: object
+      required: [detail, code]
+      properties:
+        detail:
+          type: string
+        code:
+          type: string

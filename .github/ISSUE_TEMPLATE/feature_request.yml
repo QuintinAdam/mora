@@ -1,0 +1,40 @@
+name: Feature Request
+description: Propose an API addition, integration helper, or simulator improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Target Package
+      options:
+        - mora-kana (Ruby & TypeScript)
+        - mora-speech (Server & SDKs)
+        - mora-sim (Core / CLI / Web Playground)
+        - templates/rails-rehearse-mora
+        - Cross-suite / Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: What problem does this solve when building Japanese-learning or SRS software?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired API shape, CLI flags, UI controls, or contract change.
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Design Fit
+      options:
+        - label: Can be implemented without bundling licensed corpora or audio weights
+          required: true
+        - label: Respects zero-runtime-dependency goals (where applicable)
+          required: false

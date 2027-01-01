@@ -1,0 +1,15 @@
+# Local dev server & sidecar URLs
+^http://127\.0\.0\.1
+^http://localhost
+
+# Font CDN root returns 404 without a font file path
+^https://fonts\.gstatic\.com/?$
+
+# GitHub user-attachment video assets redirect unpredictably for link checkers
+^https://github\.com/user-attachments/assets/
+
+# Container registry & unpublished package registry URLs (before first publish)
+^https://ghcr\.io/
+^https://rubygems\.org/gems/mora-
+^https://www\.npmjs\.com/package/@mora-jp/
+^https://pypi\.org/project/mora-speech/

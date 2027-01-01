@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="mora-emblem-title mora-emblem-desc">
+  <title id="mora-emblem-title">Mora Suite Emblem</title>
+  <desc id="mora-emblem-desc">A Japanese-modernist rounded square seal depicting a 3-beat Low-High-Stepped-Down pitch-accent contour.</desc>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14" fill="#F7F4EE" stroke="#141519" stroke-width="2.5"/>
+  <line x1="12" y1="22" x2="52" y2="22" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 3"/>
+  <line x1="12" y1="40" x2="52" y2="40" stroke="#D8D0C2" stroke-width="1" stroke-dasharray="2 3"/>
+  <polyline points="16,40 32,22 48,40" fill="none" stroke="#4A74B4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="32" y1="22" x2="48" y2="40" stroke="#C83E2B" stroke-width="3.5" stroke-linecap="round"/>
+  <polyline points="39,17.5 45,17.5 45,24.5" fill="none" stroke="#C83E2B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="16" cy="40" r="4.5" fill="#4A74B4"/>
+  <circle cx="32" cy="22" r="4.5" fill="#4A74B4"/>
+  <circle cx="48" cy="40" r="4.5" fill="#C83E2B"/>
+</svg>

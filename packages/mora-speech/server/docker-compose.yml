@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MIT
+# Local development and self-hosting compose stack for mora-speech.
+#
+# Usage:
+#   docker compose up --build                    # mock TTS + sudachi NLP (default)
+#   docker compose --profile voicevox up         # attach local VOICEVOX engine
+#   docker compose --profile aivisspeech up      # attach local AivisSpeech engine
+#
+# BYO Accent Dictionary:
+#   Place your own UTF-8 TSV or CSV file locally (never commit licensed corpora)
+#   and mount it read-only into /data/accents.tsv, then set MORA_ACCENT_DICT_PATH:
+#     volumes:
+#       - ./my-accents.tsv:/data/accents.tsv:ro
+#     environment:
+#       MORA_ACCENT_DICT_PATH: /data/accents.tsv
+
+services:
+  mora-speech:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      MORA_NLP_ENGINE: ${MORA_NLP_ENGINE:-sudachi}
+      MORA_TTS_ENGINE: ${MORA_TTS_ENGINE:-mock}
+      MORA_TTS_CACHE_DIR: /var/cache/mora/tts
+      MORA_ACCENT_DICT_PATH: ${MORA_ACCENT_DICT_PATH:-}
+      MORA_VOICEVOX_URL: ${MORA_VOICEVOX_URL:-http://voicevox:50021}
+      MORA_AIVISSPEECH_URL: ${MORA_AIVISSPEECH_URL:-http://aivisspeech:10101}
+      MORA_CORS_ORIGINS: ${MORA_CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    volumes:
+      - mora-tts-cache:/var/cache/mora/tts
+      # Uncomment to mount a BYO pitch-accent dictionary:
+      # - ./path/to/your_accents.tsv:/data/accents.tsv:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  voicevox:
+    image: voicevox/voicevox_engine:cpu-latest
+    profiles: ["voicevox"]
+    ports:
+      - "50021:50021"
+
+  aivisspeech:
+    image: ghcr.io/aivis-project/aivisspeech-engine:cpu-latest
+    profiles: ["aivisspeech"]
+    ports:
+      - "10101:10101"
+
+volumes:
+  mora-tts-cache:

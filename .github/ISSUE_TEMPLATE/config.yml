@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Live Simulator Playground
+    url: https://quintinadam.github.io/mora/
+    about: Interactive FSRS-6, SM-2, and Leitner curriculum workload simulator and Mora Suite Hub.
+  - name: Mora Wiki
+    url: https://github.com/QuintinAdam/mora/wiki
+    about: Guides for mora-kana diffing, BYO accent dictionaries, mora-sim presets, and rehearse-rails pairing.
+  - name: GitHub Discussions
+    url: https://github.com/QuintinAdam/mora/discussions
+    about: Questions, design ideas, and integration discussions before opening a feature request.

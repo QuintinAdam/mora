@@ -1,0 +1,632 @@
+{
+  "schema_version": "1.0.0",
+  "algorithm": "FSRS-6",
+  "reference": "open-spaced-repetition/py-fsrs 6.x default 21 parameters",
+  "license": "MIT",
+  "weights": [
+    0.212,
+    1.2931,
+    2.3065,
+    8.2956,
+    6.4133,
+    0.8334,
+    3.0194,
+    0.001,
+    1.8722,
+    0.1666,
+    0.796,
+    1.4835,
+    0.0614,
+    0.2629,
+    1.6483,
+    0.6014,
+    1.8729,
+    0.5425,
+    0.0912,
+    0.0658,
+    0.1542
+  ],
+  "constants": {
+    "decay": -0.1542,
+    "factor": 0.98034649,
+    "initial_difficulty_easy_unclamped": -4.7716307
+  },
+  "vectors": [
+    {
+      "id": "init-again",
+      "kind": "review",
+      "description": "First review rated again (1) at desired retention 0.90",
+      "input": {
+        "card": {
+          "stability": null,
+          "difficulty": null,
+          "reps": 0,
+          "lapses": 0,
+          "last_review_day": null,
+          "due_day": 0,
+          "last_interval": 0
+        },
+        "rating": 1,
+        "now_day": 0,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "retrievability": 1.0,
+        "interval": 1,
+        "lapses": 1
+      }
+    },
+    {
+      "id": "init-hard",
+      "kind": "review",
+      "description": "First review rated hard (2) at desired retention 0.90",
+      "input": {
+        "card": {
+          "stability": null,
+          "difficulty": null,
+          "reps": 0,
+          "lapses": 0,
+          "last_review_day": null,
+          "due_day": 0,
+          "last_interval": 0
+        },
+        "rating": 2,
+        "now_day": 0,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "retrievability": 1.0,
+        "interval": 1,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "init-good",
+      "kind": "review",
+      "description": "First review rated good (3) at desired retention 0.90",
+      "input": {
+        "card": {
+          "stability": null,
+          "difficulty": null,
+          "reps": 0,
+          "lapses": 0,
+          "last_review_day": null,
+          "due_day": 0,
+          "last_interval": 0
+        },
+        "rating": 3,
+        "now_day": 0,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "retrievability": 1.0,
+        "interval": 2,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "init-easy",
+      "kind": "review",
+      "description": "First review rated easy (4) at desired retention 0.90",
+      "input": {
+        "card": {
+          "stability": null,
+          "difficulty": null,
+          "reps": 0,
+          "lapses": 0,
+          "last_review_day": null,
+          "due_day": 0,
+          "last_interval": 0
+        },
+        "rating": 4,
+        "now_day": 0,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 8.2956,
+        "difficulty": 1.0,
+        "retrievability": 1.0,
+        "interval": 8,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "chain-step1-good",
+      "kind": "review",
+      "description": "Multi-day recall step 1: rating=3, elapsed=0.0d",
+      "input": {
+        "card": {
+          "stability": null,
+          "difficulty": null,
+          "reps": 0,
+          "lapses": 0,
+          "last_review_day": null,
+          "due_day": 0,
+          "last_interval": 0
+        },
+        "rating": 3,
+        "now_day": 0,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "retrievability": 1.0,
+        "interval": 2,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "chain-step2-good-d2",
+      "kind": "review",
+      "description": "Multi-day recall step 2: rating=3, elapsed=2d",
+      "input": {
+        "card": {
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "reps": 1,
+          "lapses": 0,
+          "last_review_day": 0,
+          "due_day": 2,
+          "last_interval": 2
+        },
+        "rating": 3,
+        "now_day": 2,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 10.96433234,
+        "difficulty": 2.11121424,
+        "retrievability": 0.90949326,
+        "interval": 11,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "chain-step3-good-d12",
+      "kind": "review",
+      "description": "Multi-day recall step 3: rating=3, elapsed=10d",
+      "input": {
+        "card": {
+          "stability": 10.96433234,
+          "difficulty": 2.11121424,
+          "reps": 2,
+          "lapses": 0,
+          "last_review_day": 2,
+          "due_day": 13,
+          "last_interval": 11
+        },
+        "rating": 3,
+        "now_day": 12,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 43.93166917,
+        "difficulty": 2.1043314,
+        "retrievability": 0.90619915,
+        "interval": 44,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "chain-step4-hard-penalty",
+      "kind": "review",
+      "description": "Multi-day recall step 4: rating=2, elapsed=22d",
+      "input": {
+        "card": {
+          "stability": 43.93166917,
+          "difficulty": 2.1043314,
+          "reps": 3,
+          "lapses": 0,
+          "last_review_day": 12,
+          "due_day": 56,
+          "last_interval": 44
+        },
+        "rating": 2,
+        "now_day": 34,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 83.55846249,
+        "difficulty": 4.74371561,
+        "retrievability": 0.94027012,
+        "interval": 84,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "chain-step5-easy-bonus",
+      "kind": "review",
+      "description": "Multi-day recall step 5: rating=4, elapsed=30d",
+      "input": {
+        "card": {
+          "stability": 83.55846249,
+          "difficulty": 4.74371561,
+          "reps": 4,
+          "lapses": 0,
+          "last_review_day": 34,
+          "due_day": 118,
+          "last_interval": 84
+        },
+        "rating": 4,
+        "now_day": 64,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 195.73504321,
+        "difficulty": 2.97253868,
+        "retrievability": 0.9545632,
+        "interval": 196,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "lapse-after-long-recall",
+      "kind": "review",
+      "description": "Lapse after high stability (45d elapsed)",
+      "input": {
+        "card": {
+          "stability": 195.73504321,
+          "difficulty": 2.97253868,
+          "reps": 5,
+          "lapses": 0,
+          "last_review_day": 64,
+          "due_day": 260,
+          "last_interval": 196
+        },
+        "rating": 1,
+        "now_day": 109,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 4.39320679,
+        "difficulty": 7.67534962,
+        "retrievability": 0.96914423,
+        "interval": 4,
+        "lapses": 1
+      }
+    },
+    {
+      "id": "lapse-after-good-init",
+      "kind": "review",
+      "description": "Lapse on second review (5d elapsed)",
+      "input": {
+        "card": {
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "reps": 1,
+          "lapses": 0,
+          "last_review_day": 0,
+          "due_day": 2,
+          "last_interval": 2
+        },
+        "rating": 1,
+        "now_day": 5,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 0.68259825,
+        "difficulty": 7.39450274,
+        "retrievability": 0.83886143,
+        "interval": 1,
+        "lapses": 1
+      }
+    },
+    {
+      "id": "lapse-extreme-overdue",
+      "kind": "review",
+      "description": "Lapse after severe overdue interval (90d elapsed)",
+      "input": {
+        "card": {
+          "stability": 12.0,
+          "difficulty": 6.5,
+          "reps": 4,
+          "lapses": 1,
+          "last_review_day": 0,
+          "due_day": 12,
+          "last_interval": 12
+        },
+        "rating": 1,
+        "now_day": 90,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 2.01690765,
+        "difficulty": 8.83480217,
+        "retrievability": 0.72086694,
+        "interval": 2,
+        "lapses": 2
+      }
+    },
+    {
+      "id": "short-term-again",
+      "kind": "review",
+      "description": "Same-day review (elapsed=0d) rated again",
+      "input": {
+        "card": {
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "reps": 1,
+          "lapses": 0,
+          "last_review_day": 5,
+          "due_day": 7,
+          "last_interval": 2
+        },
+        "rating": 1,
+        "now_day": 5,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 0.77508398,
+        "difficulty": 7.39450274,
+        "retrievability": 1.0,
+        "interval": 1,
+        "lapses": 1
+      }
+    },
+    {
+      "id": "short-term-hard",
+      "kind": "review",
+      "description": "Same-day review (elapsed=0d) rated hard",
+      "input": {
+        "card": {
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "reps": 1,
+          "lapses": 0,
+          "last_review_day": 5,
+          "due_day": 7,
+          "last_interval": 2
+        },
+        "rating": 2,
+        "now_day": 5,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 2.3065,
+        "difficulty": 4.75285849,
+        "retrievability": 1.0,
+        "interval": 2,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "short-term-good",
+      "kind": "review",
+      "description": "Same-day review (elapsed=0d) rated good",
+      "input": {
+        "card": {
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "reps": 1,
+          "lapses": 0,
+          "last_review_day": 5,
+          "due_day": 7,
+          "last_interval": 2
+        },
+        "rating": 3,
+        "now_day": 5,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 2.3065,
+        "difficulty": 2.11121424,
+        "retrievability": 1.0,
+        "interval": 2,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "short-term-easy",
+      "kind": "review",
+      "description": "Same-day review (elapsed=0d) rated easy",
+      "input": {
+        "card": {
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "reps": 1,
+          "lapses": 0,
+          "last_review_day": 5,
+          "due_day": 7,
+          "last_interval": 2
+        },
+        "rating": 4,
+        "now_day": 5,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "stability": 3.94605407,
+        "difficulty": 1.0,
+        "retrievability": 1.0,
+        "interval": 4,
+        "lapses": 0
+      }
+    },
+    {
+      "id": "curve-t0-s10",
+      "kind": "forgetting_curve",
+      "description": "Retrievability at elapsed=0d, stability=10.0",
+      "input": {
+        "elapsed_days": 0,
+        "stability": 10.0
+      },
+      "expected": {
+        "retrievability": 1.0
+      }
+    },
+    {
+      "id": "curve-t1-s10",
+      "kind": "forgetting_curve",
+      "description": "Retrievability at elapsed=1d, stability=10.0",
+      "input": {
+        "elapsed_days": 1,
+        "stability": 10.0
+      },
+      "expected": {
+        "retrievability": 0.98568241
+      }
+    },
+    {
+      "id": "curve-t10-s10",
+      "kind": "forgetting_curve",
+      "description": "Retrievability at elapsed=10d, stability=10.0",
+      "input": {
+        "elapsed_days": 10,
+        "stability": 10.0
+      },
+      "expected": {
+        "retrievability": 0.9
+      }
+    },
+    {
+      "id": "curve-t30-s10",
+      "kind": "forgetting_curve",
+      "description": "Retrievability at elapsed=30d, stability=10.0",
+      "input": {
+        "elapsed_days": 30,
+        "stability": 10.0
+      },
+      "expected": {
+        "retrievability": 0.8093881
+      }
+    },
+    {
+      "id": "curve-t30-s30",
+      "kind": "forgetting_curve",
+      "description": "Retrievability at elapsed=30d, stability=30.0",
+      "input": {
+        "elapsed_days": 30,
+        "stability": 30.0
+      },
+      "expected": {
+        "retrievability": 0.9
+      }
+    },
+    {
+      "id": "curve-t100-s50",
+      "kind": "forgetting_curve",
+      "description": "Retrievability at elapsed=100d, stability=50.0",
+      "input": {
+        "elapsed_days": 100,
+        "stability": 50.0
+      },
+      "expected": {
+        "retrievability": 0.84588465
+      }
+    },
+    {
+      "id": "curve-t365-s180",
+      "kind": "forgetting_curve",
+      "description": "Retrievability at elapsed=365d, stability=180.0",
+      "input": {
+        "elapsed_days": 365,
+        "stability": 180.0
+      },
+      "expected": {
+        "retrievability": 0.84469125
+      }
+    },
+    {
+      "id": "interval-s10-r80",
+      "kind": "next_interval",
+      "description": "Scheduled interval for S=10.0 at desiredRetention=0.80",
+      "input": {
+        "stability": 10.0,
+        "desired_retention": 0.8
+      },
+      "expected": {
+        "interval": 33
+      }
+    },
+    {
+      "id": "interval-s10-r85",
+      "kind": "next_interval",
+      "description": "Scheduled interval for S=10.0 at desiredRetention=0.85",
+      "input": {
+        "stability": 10.0,
+        "desired_retention": 0.85
+      },
+      "expected": {
+        "interval": 19
+      }
+    },
+    {
+      "id": "interval-s10-r90",
+      "kind": "next_interval",
+      "description": "Scheduled interval for S=10.0 at desiredRetention=0.90",
+      "input": {
+        "stability": 10.0,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "interval": 10
+      }
+    },
+    {
+      "id": "interval-s10-r95",
+      "kind": "next_interval",
+      "description": "Scheduled interval for S=10.0 at desiredRetention=0.95",
+      "input": {
+        "stability": 10.0,
+        "desired_retention": 0.95
+      },
+      "expected": {
+        "interval": 4
+      }
+    },
+    {
+      "id": "interval-s45-r80",
+      "kind": "next_interval",
+      "description": "Scheduled interval for S=45.0 at desiredRetention=0.80",
+      "input": {
+        "stability": 45.0,
+        "desired_retention": 0.8
+      },
+      "expected": {
+        "interval": 149
+      }
+    },
+    {
+      "id": "interval-s45-r85",
+      "kind": "next_interval",
+      "description": "Scheduled interval for S=45.0 at desiredRetention=0.85",
+      "input": {
+        "stability": 45.0,
+        "desired_retention": 0.85
+      },
+      "expected": {
+        "interval": 86
+      }
+    },
+    {
+      "id": "interval-s45-r90",
+      "kind": "next_interval",
+      "description": "Scheduled interval for S=45.0 at desiredRetention=0.90",
+      "input": {
+        "stability": 45.0,
+        "desired_retention": 0.9
+      },
+      "expected": {
+        "interval": 45
+      }
+    },
+    {
+      "id": "interval-s45-r95",
+      "kind": "next_interval",
+      "description": "Scheduled interval for S=45.0 at desiredRetention=0.95",
+      "input": {
+        "stability": 45.0,
+        "desired_retention": 0.95
+      },
+      "expected": {
+        "interval": 18
+      }
+    }
+  ]
+}

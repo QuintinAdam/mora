@@ -1,0 +1,64 @@
+{
+  "name": "@mora-jp/sim",
+  "version": "0.1.0",
+  "description": "Deterministic FSRS-6, SM-2, and Leitner curriculum workload simulator and CLI for the Mora Suite.",
+  "license": "MIT",
+  "author": "Quintin Adam",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/QuintinAdam/mora.git",
+    "directory": "packages/mora-sim/core"
+  },
+  "homepage": "https://github.com/QuintinAdam/mora",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "bin": {
+    "mora-sim": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "keywords": [
+    "fsrs",
+    "fsrs-6",
+    "spaced-repetition",
+    "sm2",
+    "leitner",
+    "japanese",
+    "curriculum",
+    "simulator",
+    "mora"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "name": "@mora-jp/kana",
+  "version": "0.1.0",
+  "description": "Zero-dependency Japanese kana segmentation, Hepburn romaji, learner diffing, and confusables.",
+  "license": "MIT",
+  "author": "Quintin Adam",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/QuintinAdam/mora.git",
+    "directory": "packages/mora-kana/ts"
+  },
+  "homepage": "https://github.com/QuintinAdam/mora",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsup": "^8.5.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0",
+    "yaml": "^2.7.0"
+  }
+}

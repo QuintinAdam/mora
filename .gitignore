@@ -1,0 +1,42 @@
+# Built RubyGems & Python packaging artifacts
+*.gem
+*.egg-info/
+*.whl
+build/
+
+# JavaScript / TypeScript
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Audio artifacts (never commit generated weights or recordings)
+*.wav
+*.mp3
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Test & coverage artifacts
+coverage/
+playwright-report/
+test-results/
+tmp/
+*.log

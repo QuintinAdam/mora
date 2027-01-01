@@ -1,0 +1,67 @@
+<%# SPDX-License-Identifier: MIT %>
+<%# Renders accessible learner diff feedback from MoraAnswerGrader alongside an optional pitch-accent SVG. %>
+<%#
+  Locals:
+    grade     (Hash, required)  - Output from MoraAnswerGrader.call
+    pitch_svg (String, optional)- Inline SVG returned by POST /v1/pitch/contour
+    word      (String, optional)- Surface form (e.g. "箸")
+    reading   (String, optional)- Expected kana reading (e.g. "はし")
+%>
+<% matched = grade[:match] %>
+<% rating = grade[:suggested_rating] %>
+<% error_rate_pct = (grade[:mora_error_rate].to_f * 100).round(1) %>
+<% labels = Array(grade[:feedback_labels]) %>
+
+<section
+  class="mora-feedback <%= matched ? 'mora-feedback--match' : 'mora-feedback--mismatch' %>"
+  aria-live="polite"
+  data-mora-rating="<%= rating %>"
+>
+  <header class="mora-feedback__header">
+    <div class="mora-feedback__status">
+      <span class="mora-feedback__badge" data-rating="<%= rating %>">
+        <%= matched ? "Correct" : "Check kana" %>
+      </span>
+      <span class="mora-feedback__rating">
+        Suggested FSRS rating: <strong><%= rating.to_s.capitalize %></strong>
+      </span>
+    </div>
+
+    <div class="mora-feedback__metric" aria-label="Mora error rate <%= error_rate_pct %> percent">
+      MER <span class="mora-feedback__tabular"><%= error_rate_pct %>%</span>
+    </div>
+  </header>
+
+  <% if local_assigns[:word].present? || local_assigns[:reading].present? %>
+    <div class="mora-feedback__target">
+      <% if local_assigns[:word].present? %>
+        <span class="mora-feedback__word" lang="ja"><%= word %></span>
+      <% end %>
+      <% if local_assigns[:reading].present? %>
+        <span class="mora-feedback__reading" lang="ja">(<%= reading %>)</span>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="mora-diff-row" role="group" aria-label="Character-by-character kana comparison" lang="ja">
+    <%# Mora::Kana.diff#to_html escapes kana text and outputs accessible spans with data-kind/aria-label %>
+    <%= raw grade[:html] %>
+  </div>
+
+  <% if labels.any? %>
+    <ul class="mora-feedback__reasons" aria-label="Mistake categories">
+      <% grade[:mistake_kinds].each_with_index do |kind, idx| %>
+        <li class="mora-feedback__reason-chip" data-kind="<%= kind %>">
+          <%= labels[idx] %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <% if local_assigns[:pitch_svg].present? %>
+    <figure class="mora-pitch-figure" aria-label="Pitch accent contour">
+      <%# SVG is generated server-side by mora-speech with role="img", <title>, and <desc> %>
+      <%= raw pitch_svg %>
+    </figure>
+  <% end %>
+</section>

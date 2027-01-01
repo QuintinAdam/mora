@@ -1,0 +1,172 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build & publish (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: Build RubyGems, npm tarballs, Python wheel/sdist & publish GitHub Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "10"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "packages/mora-speech/server/uv.lock"
+
+      - name: Build release artifacts
+        run: |
+          set -euo pipefail
+          rm -rf release_dist
+          mkdir -p release_dist
+
+          # 1. RubyGems (.gem)
+          (cd packages/mora-kana/ruby && rake test && gem build mora-kana.gemspec && mv mora-kana-*.gem "${GITHUB_WORKSPACE}/release_dist/")
+          (cd packages/mora-speech/ruby && ruby -Ilib:test test/client_test.rb && gem build mora-speech.gemspec && mv mora-speech-*.gem "${GITHUB_WORKSPACE}/release_dist/")
+
+          # 2. npm tarballs (.tgz)
+          for pkg in packages/mora-kana/ts packages/mora-speech/ts packages/mora-sim/core; do
+            (
+              cd "$pkg"
+              pnpm install --frozen-lockfile
+              pnpm typecheck
+              pnpm test
+              pnpm build
+              pnpm pack --pack-destination "${GITHUB_WORKSPACE}/release_dist"
+            )
+          done
+
+          # 3. Python wheel & sdist (mora-speech server)
+          (
+            cd packages/mora-speech/server
+            uv python install 3.12
+            uv sync --frozen --python 3.12 --extra dev
+            uv run --no-sync pytest
+            uv build --out-dir "${GITHUB_WORKSPACE}/release_dist"
+          )
+
+          # 4. Checksums
+          (
+            cd release_dist
+            sha256sum *.gem *.tgz *.whl *.tar.gz > SHA256SUMS.txt
+          )
+          ls -lh release_dist/
+
+      - name: Upload release artifact bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: mora-release-artifacts
+          path: release_dist/
+          retention-days: 7
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          notes=$(cat <<EOF
+          ### Mora Suite \`${TAG}\`
+
+          Clean-room open-source Japanese kana, speech/pitch-accent, and FSRS-6 curriculum simulator packages.
+
+          #### Included Release Artifacts
+          - **RubyGems:** \`mora-kana-*.gem\`, \`mora-speech-*.gem\`
+          - **npm tarballs:** \`mora-jp-kana-*.tgz\`, \`mora-jp-speech-*.tgz\`, \`mora-jp-sim-*.tgz\`
+          - **Python (PyPI):** \`mora_speech-*.whl\`, \`mora_speech-*.tar.gz\`
+          - **Docker image:** \`ghcr.io/quintinadam/mora-speech:${TAG#v}\`
+          - **Checksums:** \`SHA256SUMS.txt\`
+
+          > Zero licensed corpora (\`kanjium_accents.txt\`, JMdict, EDRDG) and zero neural voice weights are bundled in any artifact.
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release_dist/* --clobber
+          else
+            gh release create "$TAG" release_dist/* \
+              --title "Mora Suite ${TAG}" \
+              --notes "$notes" \
+              --generate-notes
+          fi
+
+  docker:
+    name: Build & push ghcr.io/quintinadam/mora-speech
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/quintinadam/mora-speech
+          tags: |
+            type=raw,value=${{ env.TAG }}
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: packages/mora-speech/server
+          file: packages/mora-speech/server/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

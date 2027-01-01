@@ -1,0 +1,23 @@
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.mp4 binary
+*.ico binary
+*.icns binary
+*.wav binary
+*.mp3 binary
+*.gem binary
+*.whl binary
+
+# Keep GitHub language stats focused on Mora packages
+docs/wiki/** linguist-documentation
+docs/assets/** linguist-documentation
+docs/promo/** linguist-generated
+spec/*.json linguist-generated
+*.lock linguist-generated
+pnpm-lock.yaml linguist-generated
+uv.lock linguist-generated

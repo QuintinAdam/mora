@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: MIT
+# Drop-in Docker Compose file for the local mora-speech sidecar.
+#
+# Usage:
+#   Default (mock TTS, zero external models):
+#     docker compose -f docker-compose.mora.yml up -d
+#
+#   With optional local VOICEVOX engine:
+#     MORA_TTS_ENGINE=voicevox docker compose -f docker-compose.mora.yml --profile voicevox up -d
+#
+#   With optional BYO accent dictionary (clean-room: never commit licensed dicts):
+#     mkdir -p ./mora-data && cp /path/to/my_accents.tsv ./mora-data/accents.tsv
+#     MORA_ACCENT_DICT_FILE=accents.tsv docker compose -f docker-compose.mora.yml up -d
+
+services:
+  mora-speech:
+    image: ghcr.io/quintinadam/mora-speech:latest
+    # Uncomment to build locally from the mora monorepo instead of pulling GHCR:
+    # build:
+    #   context: ./packages/mora-speech/server
+    ports:
+      - "${MORA_SPEECH_PORT:-8000}:8000"
+    environment:
+      MORA_NLP_ENGINE: "${MORA_NLP_ENGINE:-sudachi}"
+      MORA_TTS_ENGINE: "${MORA_TTS_ENGINE:-mock}"
+      MORA_ACCENT_DICT_PATH: "${MORA_ACCENT_DICT_FILE:+/data/${MORA_ACCENT_DICT_FILE}}"
+      MORA_TTS_CACHE_DIR: "/cache/tts"
+      MORA_VOICEVOX_URL: "http://voicevox:50021"
+      MORA_AIVISSPEECH_URL: "http://aivisspeech:10101"
+    volumes:
+      # Mount a host-supplied directory containing your UTF-8 TSV/CSV accent dictionary (read-only).
+      # Supports 2-column (reading\tnucleus) or 3-column (surface\treading\tnucleus).
+      - "${MORA_ACCENT_DICT_DIR:-./mora-data}:/data:ro"
+      - mora-tts-cache:/cache/tts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  voicevox:
+    image: voicevox/voicevox_engine:cpu-latest
+    profiles: ["voicevox"]
+    ports:
+      - "50021:50021"
+    restart: unless-stopped
+
+  aivisspeech:
+    image: ghcr.io/aivis-project/aivisspeech-engine:cpu-latest
+    profiles: ["aivisspeech"]
+    ports:
+      - "10101:10101"
+    restart: unless-stopped
+
+volumes:
+  mora-tts-cache:

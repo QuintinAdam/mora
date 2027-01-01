@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use or reference the Mora Suite in your work, please cite it using this metadata."
+title: "Mora (拍): Clean-Room Open-Source Japanese Kana, Speech/Pitch-Accent & FSRS-6 Curriculum Simulator Suite"
+type: software
+authors:
+  - given-names: Quintin
+    family-names: Adam
+license: MIT
+repository-code: "https://github.com/QuintinAdam/mora"
+url: "https://quintinadam.github.io/mora/"
+keywords:
+  - japanese
+  - hiragana
+  - katakana
+  - mora
+  - pitch-accent
+  - furigana
+  - tts
+  - fsrs
+  - spaced-repetition
+  - curriculum-simulator
+  - ruby
+  - typescript
+  - python
+  - fastapi
+abstract: >-
+  Mora is a modular, MIT-licensed, clean-room open-source suite for Japanese
+  language-learning applications and spaced-repetition curricula. It comprises
+  mora-kana (zero-dependency Ruby and TypeScript mora segmentation, Hepburn
+  romaji, weighted Needleman-Wunsch learner diffing, and confusable distractor
+  generation verified by 308 shared vectors), mora-speech (a containerized
+  FastAPI sidecar for tokenization, furigana, BYO pitch-accent SVG contours,
+  and cached TTS with zero-dependency Ruby and TypeScript SDKs), and mora-sim
+  (a deterministic FSRS-6, SM-2, and Leitner curriculum workload simulator CLI
+  and zero-backend web playground verified against 31 py-fsrs reference vectors).

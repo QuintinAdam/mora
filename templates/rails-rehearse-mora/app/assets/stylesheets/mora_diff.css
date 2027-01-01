@@ -1,0 +1,365 @@
+/* SPDX-License-Identifier: MIT */
+/* Mora Suite — Rails Starter Diff & Pitch-Accent Stylesheet
+ * Palette & accessibility tokens follow docs/BRAND_GUIDE.md
+ * Supports both Washi Light (default) and Sumi Dark (`prefers-color-scheme: dark`
+ * or `[data-theme="dark"]`). Every mistake kind pairs color with a distinct
+ * non-color underline, border, strikethrough, or compact badge.
+ */
+
+:root {
+  /* Surfaces & Ink — Washi Light */
+  --mora-bg: #F7F4EE;
+  --mora-surface: #FFFFFF;
+  --mora-surface-muted: #EAE4D9;
+  --mora-border: #D8D0C2;
+  --mora-ink: #1A1917;
+  --mora-ink-muted: #5C5852;
+
+  /* Brand & Semantic Accents — Washi Light */
+  --mora-shu: #C83E2B;
+  --mora-ai: #24406A;
+  --mora-matcha: #3B7A57;
+  --mora-kitsune: #B37419;
+  --mora-slate: #6B7280;
+
+  /* Typography */
+  --mora-font-ui: "Inter", system-ui, -apple-system, sans-serif;
+  --mora-font-jp: "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+  --mora-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Derived Tints */
+  --mora-matcha-tint: rgba(59, 122, 87, 0.10);
+  --mora-kitsune-tint: rgba(179, 116, 25, 0.12);
+  --mora-shu-tint: rgba(200, 62, 43, 0.10);
+  --mora-slate-tint: rgba(107, 114, 128, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --mora-bg: #141519;
+    --mora-surface: #1C1E24;
+    --mora-surface-muted: #252831;
+    --mora-border: #2C303A;
+    --mora-ink: #F2EFE9;
+    --mora-ink-muted: #A2A6B0;
+
+    --mora-shu: #E05A47;
+    --mora-ai: #4A74B4;
+    --mora-matcha: #52A677;
+    --mora-kitsune: #D99B3B;
+    --mora-slate: #8E95A2;
+
+    --mora-matcha-tint: rgba(82, 166, 119, 0.14);
+    --mora-kitsune-tint: rgba(217, 155, 59, 0.14);
+    --mora-shu-tint: rgba(224, 90, 71, 0.14);
+    --mora-slate-tint: rgba(142, 149, 162, 0.16);
+  }
+}
+
+[data-theme="dark"] {
+  --mora-bg: #141519;
+  --mora-surface: #1C1E24;
+  --mora-surface-muted: #252831;
+  --mora-border: #2C303A;
+  --mora-ink: #F2EFE9;
+  --mora-ink-muted: #A2A6B0;
+
+  --mora-shu: #E05A47;
+  --mora-ai: #4A74B4;
+  --mora-matcha: #52A677;
+  --mora-kitsune: #D99B3B;
+  --mora-slate: #8E95A2;
+
+  --mora-matcha-tint: rgba(82, 166, 119, 0.14);
+  --mora-kitsune-tint: rgba(217, 155, 59, 0.14);
+  --mora-shu-tint: rgba(224, 90, 71, 0.14);
+  --mora-slate-tint: rgba(142, 149, 162, 0.16);
+}
+
+/* Feedback Card */
+.mora-feedback {
+  background: var(--mora-surface);
+  border: 1px solid var(--mora-border);
+  border-radius: 10px;
+  color: var(--mora-ink);
+  font-family: var(--mora-font-ui);
+  padding: 1rem 1.25rem;
+}
+
+.mora-feedback--match {
+  border-left: 4px solid var(--mora-matcha);
+}
+
+.mora-feedback--mismatch {
+  border-left: 4px solid var(--mora-shu);
+}
+
+.mora-feedback__header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.mora-feedback__status {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.mora-feedback__badge {
+  background: var(--mora-surface-muted);
+  border: 1px solid var(--mora-border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0.15rem 0.6rem;
+}
+
+.mora-feedback__badge[data-rating="easy"],
+.mora-feedback__badge[data-rating="good"] {
+  background: var(--mora-matcha-tint);
+  border-color: var(--mora-matcha);
+  color: var(--mora-matcha);
+}
+
+.mora-feedback__badge[data-rating="hard"] {
+  background: var(--mora-kitsune-tint);
+  border-color: var(--mora-kitsune);
+  color: var(--mora-kitsune);
+}
+
+.mora-feedback__badge[data-rating="again"] {
+  background: var(--mora-shu-tint);
+  border-color: var(--mora-shu);
+  color: var(--mora-shu);
+}
+
+.mora-feedback__rating,
+.mora-feedback__metric {
+  color: var(--mora-ink-muted);
+  font-size: 0.875rem;
+}
+
+.mora-feedback__metric {
+  font-family: var(--mora-font-mono);
+}
+
+.mora-feedback__tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mora-feedback__target {
+  align-items: baseline;
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.mora-feedback__word {
+  font-family: var(--mora-font-jp);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.mora-feedback__reading {
+  color: var(--mora-ink-muted);
+  font-family: var(--mora-font-jp);
+  font-size: 1rem;
+}
+
+/* Unit-by-Unit Kana Diff Row (minimum 16px / 1rem for diacritic legibility) */
+.mora-diff-row {
+  align-items: center;
+  background: var(--mora-bg);
+  border: 1px solid var(--mora-border);
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  font-family: var(--mora-font-jp);
+  font-size: 1.25rem;
+  gap: 0.25rem;
+  line-height: 1.6;
+  min-height: 3rem;
+  padding: 0.625rem 0.75rem;
+}
+
+.mora-diff-op {
+  align-items: center;
+  border-radius: 4px;
+  display: inline-flex;
+  font-size: max(1rem, 1em);
+  gap: 0.15rem;
+  padding: 0.08rem 0.28rem;
+  position: relative;
+}
+
+/* Match: Matcha tint, clean baseline */
+.mora-diff-op[data-op="match"] {
+  background: var(--mora-matcha-tint);
+  color: var(--mora-ink);
+}
+
+/* Voicing / Handakuten / b-p confusion: Kitsune tint + dotted underline + compact mark */
+.mora-diff-op[data-kind="voicing"],
+.mora-diff-op[data-kind="handakuten"],
+.mora-diff-op[data-kind="bp_confusion"] {
+  background: var(--mora-kitsune-tint);
+  border-bottom: 2px dotted var(--mora-kitsune);
+}
+
+.mora-diff-op[data-kind="voicing"]::after,
+.mora-diff-op[data-kind="bp_confusion"]::after {
+  color: var(--mora-kitsune);
+  content: "゛";
+  font-size: 0.7em;
+  vertical-align: super;
+}
+
+.mora-diff-op[data-kind="handakuten"]::after {
+  color: var(--mora-kitsune);
+  content: "゜";
+  font-size: 0.7em;
+  vertical-align: super;
+}
+
+/* Vowel length: Kitsune tint + double underline + length badge */
+.mora-diff-op[data-kind^="vowel_length_"] {
+  background: var(--mora-kitsune-tint);
+  border-bottom: 3px double var(--mora-kitsune);
+}
+
+.mora-diff-op[data-kind^="vowel_length_"]::after {
+  color: var(--mora-kitsune);
+  content: "ー";
+  font-family: var(--mora-font-mono);
+  font-size: 0.65em;
+  margin-left: 0.1rem;
+}
+
+/* Sokuon (っ) & Hatsuon (ん): Shu tint + wavy underline + compact label */
+.mora-diff-op[data-kind^="sokuon_"],
+.mora-diff-op[data-kind^="hatsuon_"] {
+  background: var(--mora-shu-tint);
+  text-decoration: underline wavy var(--mora-shu) 2px;
+  text-underline-offset: 4px;
+}
+
+.mora-diff-op[data-kind^="sokuon_"]::after {
+  color: var(--mora-shu);
+  content: "っ";
+  font-size: 0.62em;
+  margin-left: 0.08rem;
+}
+
+.mora-diff-op[data-kind^="hatsuon_"]::after {
+  color: var(--mora-shu);
+  content: "ん";
+  font-size: 0.62em;
+  margin-left: 0.08rem;
+}
+
+/* Visual confusable & particle misread: Indigo/Kitsune dashed underline + marker */
+.mora-diff-op[data-kind="visual_confusable"] {
+  background: var(--mora-kitsune-tint);
+  border-bottom: 2px dashed var(--mora-ai);
+}
+
+.mora-diff-op[data-kind="visual_confusable"]::after {
+  color: var(--mora-ai);
+  content: "≈";
+  font-family: var(--mora-font-mono);
+  font-size: 0.65em;
+}
+
+.mora-diff-op[data-kind="particle_misread"] {
+  background: var(--mora-kitsune-tint);
+  border-bottom: 2px dashed var(--mora-kitsune);
+}
+
+/* General substitution: Shu tint + solid thick underline */
+.mora-diff-op[data-kind="substitution"] {
+  background: var(--mora-shu-tint);
+  border-bottom: 2px solid var(--mora-shu);
+}
+
+/* Missing mora / dropped particle: Shu dashed placeholder box */
+.mora-diff-op[data-op="missing"],
+.mora-diff-op[data-kind="mora_dropped"],
+.mora-diff-op[data-kind="particle_dropped"] {
+  background: transparent;
+  border: 1.5px dashed var(--mora-shu);
+  color: var(--mora-shu);
+  min-width: 1.75rem;
+}
+
+.mora-diff-op[data-op="missing"]:empty::before {
+  content: "[ ]";
+  font-family: var(--mora-font-mono);
+  font-size: 0.75em;
+}
+
+/* Extra mora: Slate/Vermilion tint + strikethrough */
+.mora-diff-op[data-op="extra"],
+.mora-diff-op[data-kind="mora_added"] {
+  background: var(--mora-slate-tint);
+  color: var(--mora-shu);
+  text-decoration: line-through var(--mora-shu) 2px;
+}
+
+/* Mistake Reason Chips */
+.mora-feedback__reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.mora-feedback__reason-chip {
+  background: var(--mora-surface-muted);
+  border: 1px solid var(--mora-border);
+  border-radius: 6px;
+  color: var(--mora-ink);
+  font-size: 0.8rem;
+  padding: 0.2rem 0.55rem;
+}
+
+.mora-feedback__reason-chip[data-kind^="voicing"],
+.mora-feedback__reason-chip[data-kind="handakuten"],
+.mora-feedback__reason-chip[data-kind="bp_confusion"],
+.mora-feedback__reason-chip[data-kind^="vowel_length_"] {
+  border-color: var(--mora-kitsune);
+}
+
+.mora-feedback__reason-chip[data-kind^="sokuon_"],
+.mora-feedback__reason-chip[data-kind^="hatsuon_"],
+.mora-feedback__reason-chip[data-kind="mora_dropped"],
+.mora-feedback__reason-chip[data-kind="mora_added"],
+.mora-feedback__reason-chip[data-kind="particle_dropped"],
+.mora-feedback__reason-chip[data-kind="substitution"] {
+  border-color: var(--mora-shu);
+}
+
+/* Pitch-Accent SVG Figure */
+.mora-pitch-figure {
+  background: var(--mora-bg);
+  border: 1px solid var(--mora-border);
+  border-radius: 8px;
+  display: inline-block;
+  margin: 0.875rem 0 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.5rem 0.75rem;
+}
+
+.mora-pitch-figure svg {
+  display: block;
+  height: auto;
+  max-width: 100%;
+}

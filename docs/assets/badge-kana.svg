@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="badge-kana-title badge-kana-desc">
+  <title id="badge-kana-title">mora-kana Package Badge</title>
+  <desc id="badge-kana-desc">Rounded square badge with Shu Vermilion accent bar, segmented mora beat bars, and voicing diacritic dot.</desc>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14" fill="#FFFFFF" stroke="#D8D0C2" stroke-width="2"/>
+  <rect x="12" y="50" width="40" height="4.5" rx="2.25" fill="#C83E2B"/>
+  <line x1="12" y1="43" x2="52" y2="43" stroke="#EAE4D9" stroke-width="1"/>
+  <rect x="14.5" y="27" width="7.5" height="16" rx="3" fill="#1A1917"/>
+  <rect x="26" y="18" width="7.5" height="25" rx="3" fill="#C83E2B"/>
+  <rect x="37.5" y="27" width="7.5" height="16" rx="3" fill="#1A1917"/>
+  <circle cx="48" cy="17.5" r="3.8" fill="#C83E2B"/>
+  <circle cx="40.5" cy="14" r="2.2" fill="#E05A47"/>
+</svg>

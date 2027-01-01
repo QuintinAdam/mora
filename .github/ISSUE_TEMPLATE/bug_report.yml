@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a reproducible bug in mora-kana, mora-speech, mora-sim, or shared specs.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please keep examples **clean-room** (no proprietary dictionary dumps, `.env` secrets, or personal data).
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package / Component
+      options:
+        - mora-kana (Ruby)
+        - "@mora-jp/kana (TypeScript)"
+        - mora-speech (FastAPI server / Docker)
+        - mora-speech (Ruby SDK)
+        - "@mora-jp/speech (TypeScript SDK)"
+        - "@mora-jp/sim (Core / CLI)"
+        - mora-sim Web Playground
+        - spec/ or templates/
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal Reproduction
+      description: Exact code snippet, CLI command, or HTTP payload that reproduces the issue.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Package version / commit SHA, OS, Ruby/Node/Python/Docker versions.
+      placeholder: |
+        - Version: 0.1.0
+        - OS: macOS / Linux
+        - Runtime: Ruby 3.3 / Node 22 / Python 3.12
+    validations:
+      required: false

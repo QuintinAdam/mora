@@ -1,0 +1,94 @@
+name: Deploy Mora Sim Playground to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build mora-sim core & web playground
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "10"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build @mora-jp/sim core
+        working-directory: packages/mora-sim/core
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Build mora-sim web playground
+        working-directory: packages/mora-sim/web
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Stage static site with docs assets & OG card
+        run: |
+          set -euo pipefail
+          dist="packages/mora-sim/web/dist"
+          mkdir -p "$dist/docs/assets"
+          cp -R docs/assets/. "$dist/docs/assets/"
+          cp docs/og-card.png "$dist/og-card.png"
+          if [[ -f docs/hero-banner.png ]]; then
+            cp docs/hero-banner.png "$dist/docs/hero-banner.png"
+          fi
+          if [[ -d docs/screenshots ]]; then
+            mkdir -p "$dist/docs/screenshots"
+            cp -R docs/screenshots/. "$dist/docs/screenshots/"
+          fi
+          if [[ -d docs/promo ]]; then
+            mkdir -p "$dist/docs/promo"
+            cp -R docs/promo/. "$dist/docs/promo/"
+          fi
+          touch "$dist/.nojekyll"
+          test -f "$dist/index.html"
+          test -f "$dist/og-card.png"
+          du -sh "$dist"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: packages/mora-sim/web/dist
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

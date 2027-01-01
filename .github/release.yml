@@ -1,0 +1,30 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+      - duplicate
+  categories:
+    - title: Features
+      labels:
+        - enhancement
+        - feature
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Linguistic Edge Cases & Specs
+      labels:
+        - linguistics
+        - spec
+    - title: Curriculum Presets
+      labels:
+        - curriculum
+    - title: Documentation & Wiki
+      labels:
+        - documentation
+    - title: CI & Dependencies
+      labels:
+        - ci
+        - dependencies
+    - title: Other Changes
+      labels:
+        - "*"

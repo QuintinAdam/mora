@@ -1,0 +1,21 @@
+# Synthetic textbook demo pitch-accent fixture for tests ONLY.
+# Format: 3-col (surface<TAB>reading<TAB>accent) or 2-col (reading<TAB>accent).
+# Alternate nuclei are comma-separated (e.g. 1,0).
+箸	はし	1
+橋	はし	2
+雨	あめ	1
+飴	あめ	0
+柿	かき	0
+牡蠣	かき	1
+日本語	にほんご	0
+卵	たまご	2
+男	おとこ	3
+桜	さくら	0
+犬	いぬ	2
+猫	ねこ	1
+山	やま	2
+川	かわ	2
+空	そら	1
+水	みず	0
+手紙	てがみ	0
+電車	でんしゃ	0,1

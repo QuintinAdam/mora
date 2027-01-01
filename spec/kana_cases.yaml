@@ -1,0 +1,712 @@
+# SPDX-License-Identifier: MIT
+# Shared cross-language parity fixtures for mora-kana (Ruby & TypeScript).
+# Clean-room synthetic public-domain test vectors — zero licensed corpora.
+
+meta:
+  schema_version: "1.0"
+  license: "MIT"
+  package: "mora-kana"
+
+units:
+  - { input: "", expected: [] }
+  - { input: "   ", expected: [] }
+  - { input: "、。！？・", expected: [] }
+  - { input: "abc123", expected: [] }
+  - { input: "あいうえお", expected: ["あ", "い", "う", "え", "お"] }
+  - { input: "かきくけこ", expected: ["か", "き", "く", "け", "こ"] }
+  - { input: "アイウエオ", expected: ["ア", "イ", "ウ", "エ", "オ"] }
+  - { input: "がっこう", expected: ["が", "っ", "こ", "う"] }
+  - { input: "しんぶん", expected: ["し", "ん", "ぶ", "ん"] }
+  - { input: "コーヒー", expected: ["コ", "ー", "ヒ", "ー"] }
+  - { input: "ラーメン", expected: ["ラ", "ー", "メ", "ン"] }
+  - { input: "サッカー", expected: ["サ", "ッ", "カ", "ー"] }
+  - { input: "きゃきゅきょ", expected: ["きゃ", "きゅ", "きょ"] }
+  - { input: "しゃしゅしょ", expected: ["しゃ", "しゅ", "しょ"] }
+  - { input: "ちゃちゅちょ", expected: ["ちゃ", "ちゅ", "ちょ"] }
+  - { input: "にゃん", expected: ["にゃ", "ん"] }
+  - { input: "きょうと", expected: ["きょ", "う", "と"] }
+  - { input: "とうきょう", expected: ["と", "う", "きょ", "う"] }
+  - { input: "ぴゃぴゅぴょ", expected: ["ぴゃ", "ぴゅ", "ぴょ"] }
+  - { input: "びゃんびゃん", expected: ["びゃ", "ん", "びゃ", "ん"] }
+  - { input: "くわぁ", expected: ["く", "わぁ"] }
+  - { input: "ティ", expected: ["ティ"] }
+  - { input: "ディ", expected: ["ディ"] }
+  - { input: "デュ", expected: ["デュ"] }
+  - { input: "シェ", expected: ["シェ"] }
+  - { input: "ジェ", expected: ["ジェ"] }
+  - { input: "チェ", expected: ["チェ"] }
+  - { input: "ウィ", expected: ["ウィ"] }
+  - { input: "ウェ", expected: ["ウェ"] }
+  - { input: "ウォ", expected: ["ウォ"] }
+  - { input: "ファフィフェフォ", expected: ["ファ", "フィ", "フェ", "フォ"] }
+  - { input: "ヴァヴィヴェヴォ", expected: ["ヴァ", "ヴィ", "ヴェ", "ヴォ"] }
+  - { input: "トゥドゥ", expected: ["トゥ", "ドゥ"] }
+  - { input: "ツァツィツェツォ", expected: ["ツァ", "ツィ", "ツェ", "ツォ"] }
+  - { input: "クァクィクェクォ", expected: ["クァ", "クィ", "クェ", "クォ"] }
+  - { input: "グァ", expected: ["グァ"] }
+  - { input: "フュテュ", expected: ["フュ", "テュ"] }
+  - { input: "パーティー！", expected: ["パ", "ー", "ティ", "ー"] }
+  - { input: "お・ティー・タイム", expected: ["お", "ティ", "ー", "タ", "イ", "ム"] }
+  - { input: "こんにちは、せかい。", expected: ["こ", "ん", "に", "ち", "は", "せ", "か", "い"] }
+  - { input: "っあ", expected: ["っ", "あ"] }
+  - { input: "ーア", expected: ["ー", "ア"] }
+  - { input: "んゃ", expected: ["ん", "ゃ"] }
+  - { input: "ぁぃぅぇぉ", expected: ["ぁ", "ぃ", "ぅ", "ぇ", "ぉ"] }
+  - { input: "てぃーしゃつ", expected: ["てぃ", "ー", "しゃ", "つ"] }
+  - { input: "っジェっデュっヴァ", expected: ["っ", "ジェ", "っ", "デュ", "っ", "ヴァ"] }
+  - { input: "っゃーょんぁ", expected: ["っ", "ゃ", "ー", "ょ", "ん", "ぁ"] }
+  - { input: "<script>alert(1)</script>あ", expected: ["あ"] }
+  - { input: "！？。、・「」『』\t\n", expected: [] }
+
+mora_count:
+  - { input: "", expected: 0 }
+  - { input: "、。！？", expected: 0 }
+  - { input: "あ", expected: 1 }
+  - { input: "きゃ", expected: 1 }
+  - { input: "ティ", expected: 1 }
+  - { input: "がっこう", expected: 4 }
+  - { input: "とうきょう", expected: 4 }
+  - { input: "コーヒー", expected: 4 }
+  - { input: "パーティー", expected: 4 }
+  - { input: "デュエット", expected: 4 }
+  - { input: "チェックイン", expected: 5 }
+  - { input: "こんにちは、せかい！", expected: 8 }
+
+to_hiragana:
+  - { input: "", expected: "" }
+  - { input: "アイウエオ", expected: "あいうえお" }
+  - { input: "コーヒー", expected: "こーひー" }
+  - { input: "ラーメン", expected: "らーめん" }
+  - { input: "パーティー", expected: "ぱーてぃー" }
+  - { input: "ヴァイオリン", expected: "ゔぁいおりん" }
+  - { input: "ガッコウ", expected: "がっこう" }
+  - { input: "あいうえお", expected: "あいうえお" }
+  - { input: "テスト123！", expected: "てすと123！" }
+  - { input: "キャキュキョ", expected: "きゃきゅきょ" }
+  - { input: "ヰヱ", expected: "ゐゑ" }
+  - { input: "ヵヶ", expected: "ゕゖ" }
+
+to_katakana:
+  - { input: "", expected: "" }
+  - { input: "あいうえお", expected: "アイウエオ" }
+  - { input: "こーひー", expected: "コーヒー" }
+  - { input: "らーめん", expected: "ラーメン" }
+  - { input: "ぱーてぃー", expected: "パーティー" }
+  - { input: "ゔぁいおりん", expected: "ヴァイオリン" }
+  - { input: "がっこう", expected: "ガッコウ" }
+  - { input: "アイウエオ", expected: "アイウエオ" }
+  - { input: "てすと123！", expected: "テスト123！" }
+  - { input: "きゃきゅきょ", expected: "キャキュキョ" }
+  - { input: "ゐゑ", expected: "ヰヱ" }
+  - { input: "ゕゖ", expected: "ヵヶ" }
+
+script_of:
+  - { input: "", expected: "hira" }
+  - { input: "あいうえお", expected: "hira" }
+  - { input: "アイウエオ", expected: "kata" }
+  - { input: "コーヒー", expected: "kata" }
+  - { input: "こーひー", expected: "hira" }
+  - { input: "あいうアイウ", expected: "mixed" }
+  - { input: "おティー", expected: "mixed" }
+  - { input: "ー", expected: "hira" }
+  - { input: "ラーメン！", expected: "kata" }
+  - { input: "ひらがなとカタカナ", expected: "mixed" }
+
+romaji:
+  - { input: "", mode: "kana", expected: "" }
+  - { input: "", mode: "macron", expected: "" }
+  - { input: "あいうえお", mode: "kana", expected: "aiueo" }
+  - { input: "たちつてと", mode: "kana", expected: "tachitsuteto" }
+  - { input: "さしすせそ", mode: "kana", expected: "sashisuseso" }
+  - { input: "はひふへほ", mode: "kana", expected: "hahifuheho" }
+  - { input: "っち", mode: "kana", expected: "tchi" }
+  - { input: "った", mode: "kana", expected: "tta" }
+  - { input: "まっちゃ", mode: "kana", expected: "matcha" }
+  - { input: "きって", mode: "kana", expected: "kitte" }
+  - { input: "がっこう", mode: "kana", expected: "gakkou" }
+  - { input: "がっこう", mode: "macron", expected: "gakkō" }
+  - { input: "んあ", mode: "kana", expected: "n'a" }
+  - { input: "んや", mode: "kana", expected: "n'ya" }
+  - { input: "しんや", mode: "kana", expected: "shin'ya" }
+  - { input: "てんいん", mode: "kana", expected: "ten'in" }
+  - { input: "しんぶん", mode: "kana", expected: "shinbun" }
+  - { input: "さんぽ", mode: "kana", expected: "sanpo" }
+  - { input: "コーヒー", mode: "kana", expected: "koohii" }
+  - { input: "コーヒー", mode: "macron", expected: "kōhī" }
+  - { input: "ラーメン", mode: "kana", expected: "raamen" }
+  - { input: "ラーメン", mode: "macron", expected: "rāmen" }
+  - { input: "スープ", mode: "kana", expected: "suupu" }
+  - { input: "スープ", mode: "macron", expected: "sūpu" }
+  - { input: "ケーキ", mode: "kana", expected: "keeki" }
+  - { input: "ケーキ", mode: "macron", expected: "kēki" }
+  - { input: "パーティー", mode: "kana", expected: "paatii" }
+  - { input: "パーティー", mode: "macron", expected: "pātī" }
+  - { input: "とうきょう", mode: "kana", expected: "toukyou" }
+  - { input: "とうきょう", mode: "macron", expected: "tōkyō" }
+  - { input: "おばあさん", mode: "kana", expected: "obaasan" }
+  - { input: "おばあさん", mode: "macron", expected: "obāsan" }
+  - { input: "おねえさん", mode: "kana", expected: "oneesan" }
+  - { input: "おねえさん", mode: "macron", expected: "onēsan" }
+  - { input: "くうこう", mode: "kana", expected: "kuukou" }
+  - { input: "くうこう", mode: "macron", expected: "kūkō" }
+  - { input: "おおきい", mode: "macron", expected: "ōkii" }
+  - { input: "せんせい", mode: "macron", expected: "sensei" }
+  - { input: "ティ", mode: "kana", expected: "ti" }
+  - { input: "ディ", mode: "kana", expected: "di" }
+  - { input: "デュ", mode: "kana", expected: "dyu" }
+  - { input: "シェジェチェ", mode: "kana", expected: "shejeche" }
+  - { input: "ウィウェウォ", mode: "kana", expected: "wiwewo" }
+  - { input: "ファフィフェフォ", mode: "kana", expected: "fafifefo" }
+  - { input: "ヴァヴィヴェヴォ", mode: "kana", expected: "vavivevo" }
+  - { input: "トゥドゥ", mode: "kana", expected: "tudu" }
+  - { input: "ツァツィツェツォ", mode: "kana", expected: "tsatsitsetso" }
+  - { input: "クァクィクェクォ", mode: "kana", expected: "kwakwikwekwo" }
+  - { input: "グァ", mode: "kana", expected: "gwa" }
+  - { input: "フュテュ", mode: "kana", expected: "fyutyu" }
+  - { input: "コーヒー!", mode: "macron", expected: "kōhī!" }
+  - { input: "テスト 123", mode: "kana", expected: "tesuto 123" }
+  - { input: "ジェネリック", mode: "kana", expected: "jenerikku" }
+  - { input: "デュエット", mode: "kana", expected: "dyuetto" }
+  - { input: "ヴァイオリン", mode: "kana", expected: "vaiorin" }
+  - { input: "ツァイト", mode: "kana", expected: "tsaito" }
+  - { input: "クォーツ", mode: "macron", expected: "kwōtsu" }
+  - { input: "ウィキ・ウェーブ・ウォッチ", mode: "macron", expected: "wiki・wēbu・wotchi" }
+  - { input: "っジェ", mode: "kana", expected: "jje" }
+  - { input: "っっっ", mode: "kana", expected: "" }
+  - { input: "ーーー", mode: "macron", expected: "---" }
+
+dakuten_pair:
+  - { input: "か", expected: "が" }
+  - { input: "が", expected: "か" }
+  - { input: "き", expected: "ぎ" }
+  - { input: "さ", expected: "ざ" }
+  - { input: "し", expected: "じ" }
+  - { input: "た", expected: "だ" }
+  - { input: "つ", expected: "づ" }
+  - { input: "は", expected: "ば" }
+  - { input: "ば", expected: "は" }
+  - { input: "う", expected: "ゔ" }
+  - { input: "ゔ", expected: "う" }
+  - { input: "カ", expected: "ガ" }
+  - { input: "ウ", expected: "ヴ" }
+  - { input: "あ", expected: null }
+  - { input: "ぱ", expected: null }
+  - { input: "ん", expected: null }
+
+handakuten_pair:
+  - { input: "は", expected: "ぱ" }
+  - { input: "ぱ", expected: "は" }
+  - { input: "ひ", expected: "ぴ" }
+  - { input: "ぷ", expected: "ふ" }
+  - { input: "へ", expected: "ぺ" }
+  - { input: "ほ", expected: "ぽ" }
+  - { input: "ホ", expected: "ポ" }
+  - { input: "ば", expected: null }
+  - { input: "か", expected: null }
+  - { input: "あ", expected: null }
+
+vowel_of:
+  - { input: "あ", expected: "あ" }
+  - { input: "か", expected: "あ" }
+  - { input: "き", expected: "い" }
+  - { input: "ぐ", expected: "う" }
+  - { input: "せ", expected: "え" }
+  - { input: "ぞ", expected: "お" }
+  - { input: "きゃ", expected: "あ" }
+  - { input: "しゅ", expected: "う" }
+  - { input: "ちょ", expected: "お" }
+  - { input: "ティ", expected: "い" }
+  - { input: "デュ", expected: "う" }
+  - { input: "シェ", expected: "え" }
+  - { input: "ウォ", expected: "お" }
+  - { input: "ファ", expected: "あ" }
+  - { input: "ヴ", expected: "う" }
+  - { input: "っ", expected: null }
+  - { input: "ん", expected: null }
+  - { input: "ー", expected: null }
+
+long_vowels:
+  - { input: "", starts: [], pos: [], expected: [] }
+  - { input: "あい", starts: [], pos: [], expected: [] }
+  - { input: "おばあさん", starts: [], pos: [], expected: [2] }
+  - { input: "おにいさん", starts: [], pos: [], expected: [2] }
+  - { input: "くうこう", starts: [], pos: [], expected: [1, 3] }
+  - { input: "おねえさん", starts: [], pos: [], expected: [2] }
+  - { input: "せんせい", starts: [], pos: [], expected: [3] }
+  - { input: "とうきょう", starts: [], pos: [], expected: [1, 3] }
+  - { input: "コーヒー", starts: [], pos: [], expected: [1, 3] }
+  - { input: "こお", starts: [0, 1], pos: [], expected: [] }
+  - { input: "とうおう", starts: [0, 2], pos: [], expected: [1, 3] }
+  - { input: "おもう", starts: [0], pos: ["v5u"], expected: [] }
+  - { input: "いう", starts: [0], pos: ["v5u"], expected: [] }
+  - { input: "いい", starts: [0], pos: ["adj-i"], expected: [] }
+  - { input: "いい", starts: [0], pos: ["adj-ix"], expected: [] }
+  - { input: "おおきい", starts: [0], pos: ["adj-i"], expected: [1] }
+  - { input: "こおおう", starts: [0, 2], pos: [], expected: [1, 3] }
+  - { input: "アーイーウーエーオー", starts: [0, 2, 4, 6, 8], pos: [], expected: [1, 3, 5, 7, 9] }
+
+features:
+  - input: "あいう"
+    expected: { sokuon: false, yoon: false, long: false, dakuten: false, handakuten: false, n: false }
+  - input: "がっこう"
+    expected: { sokuon: true, yoon: false, long: true, dakuten: true, handakuten: false, n: false }
+  - input: "しんぶん"
+    expected: { sokuon: false, yoon: false, long: false, dakuten: true, handakuten: false, n: true }
+  - input: "パーティー"
+    expected: { sokuon: false, yoon: true, long: true, dakuten: false, handakuten: true, n: false }
+  - input: "きょう"
+    expected: { sokuon: false, yoon: true, long: true, dakuten: false, handakuten: false, n: false }
+  - input: "ぴょん"
+    expected: { sokuon: false, yoon: true, long: false, dakuten: false, handakuten: true, n: true }
+  - input: "カップ"
+    expected: { sokuon: true, yoon: false, long: false, dakuten: false, handakuten: true, n: false }
+  - input: "コーヒー"
+    expected: { sokuon: false, yoon: false, long: true, dakuten: false, handakuten: false, n: false }
+  - input: "ヴァ"
+    expected: { sokuon: false, yoon: true, long: false, dakuten: true, handakuten: false, n: false }
+  - input: ""
+    expected: { sokuon: false, yoon: false, long: false, dakuten: false, handakuten: false, n: false }
+
+chunks:
+  - { input: "", max_mora: 2, expected: [] }
+  - { input: "あいうえお", max_mora: 2, expected: ["あい", "うえ", "お"] }
+  - { input: "あいうえお", max_mora: 3, expected: ["あいう", "えお"] }
+  - { input: "がっこう", max_mora: 2, expected: ["がっ", "こう"] }
+  - { input: "しんぶん", max_mora: 2, expected: ["しん", "ぶん"] }
+  - { input: "コーヒー", max_mora: 2, expected: ["コー", "ヒー"] }
+  - { input: "せんせい", max_mora: 2, expected: ["せん", "せい"] }
+  - { input: "きょうと", max_mora: 2, expected: ["きょう", "と"] }
+  - { input: "ラーメン", max_mora: 2, expected: ["ラー", "メン"] }
+  - { input: "サッカー", max_mora: 2, expected: ["サッ", "カー"] }
+  - { input: "がっ", max_mora: 1, expected: ["がっ"] }
+  - { input: "あいっ", max_mora: 2, expected: ["あ", "いっ"] }
+
+diff:
+  - name: "exact empty match"
+    expected_text: ""
+    actual_text: ""
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: []
+
+  - name: "exact hira match"
+    expected_text: "あいう"
+    actual_text: "あいう"
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match", "match", "match"]
+
+  - name: "cross-script match"
+    expected_text: "コーヒー"
+    actual_text: "こーひー"
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match", "match", "match", "match"]
+
+  - name: "long vowel variant allowed chouon to kana"
+    expected_text: "コーヒー"
+    actual_text: "こおひい"
+    allow_long_vowel_variants: true
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match", "match", "match", "match"]
+
+  - name: "long vowel variant allowed ou to oo"
+    expected_text: "とうきょう"
+    actual_text: "とおきょお"
+    allow_long_vowel_variants: true
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match", "match", "match", "match"]
+
+  - name: "long vowel variant allowed chouon to u"
+    expected_text: "コーヒー"
+    actual_text: "こうひい"
+    allow_long_vowel_variants: true
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match", "match", "match", "match"]
+
+  - name: "long vowel variant allowed ee to ei"
+    expected_text: "おねえさん"
+    actual_text: "おねいさん"
+    allow_long_vowel_variants: true
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match", "match", "match", "match", "match"]
+
+  - name: "long vowel variant disallowed chouon vs o"
+    expected_text: "コーヒー"
+    actual_text: "コオヒイ"
+    allow_long_vowel_variants: false
+    match: false
+    mora_error_rate: 0.275
+    counts_by_kind: { vowel_length_confused: 2 }
+    ops: ["match", "substitute", "match", "substitute"]
+
+  - name: "long vowel variant disallowed ou vs oo"
+    expected_text: "とう"
+    actual_text: "とお"
+    allow_long_vowel_variants: false
+    match: false
+    mora_error_rate: 0.275
+    counts_by_kind: { vowel_length_confused: 1 }
+    ops: ["match", "substitute"]
+
+  - name: "long vowel variant disallowed ee vs ei"
+    expected_text: "ねえ"
+    actual_text: "ねい"
+    allow_long_vowel_variants: false
+    match: false
+    mora_error_rate: 0.275
+    counts_by_kind: { vowel_length_confused: 1 }
+    ops: ["match", "substitute"]
+
+  - name: "voicing k to g"
+    expected_text: "かき"
+    actual_text: "がき"
+    match: false
+    mora_error_rate: 0.275
+    counts_by_kind: { voicing: 1 }
+    ops: ["substitute", "match"]
+    html_contains: ['data-kind="voicing"', 'aria-label="voicing: expected か, got が"']
+
+  - name: "voicing g to k"
+    expected_text: "がく"
+    actual_text: "かく"
+    match: false
+    mora_error_rate: 0.275
+    counts_by_kind: { voicing: 1 }
+    ops: ["substitute", "match"]
+
+  - name: "voicing u to vu"
+    expected_text: "う"
+    actual_text: "ゔ"
+    match: false
+    mora_error_rate: 0.55
+    counts_by_kind: { voicing: 1 }
+    ops: ["substitute"]
+
+  - name: "voicing digraph ti to di"
+    expected_text: "ティー"
+    actual_text: "ディー"
+    match: false
+    mora_error_rate: 0.275
+    counts_by_kind: { voicing: 1 }
+    ops: ["substitute", "match"]
+
+  - name: "voicing yoon kya to gya"
+    expected_text: "きゃく"
+    actual_text: "ぎゃく"
+    match: false
+    mora_error_rate: 0.275
+    counts_by_kind: { voicing: 1 }
+    ops: ["substitute", "match"]
+
+  - name: "handakuten ha to pa"
+    expected_text: "は"
+    actual_text: "ぱ"
+    match: false
+    mora_error_rate: 0.55
+    counts_by_kind: { handakuten: 1 }
+    ops: ["substitute"]
+    html_contains: ['data-kind="handakuten"', 'aria-label="handakuten: expected は, got ぱ"']
+
+  - name: "handakuten kata ho to po"
+    expected_text: "ホ"
+    actual_text: "ポ"
+    match: false
+    mora_error_rate: 0.55
+    counts_by_kind: { handakuten: 1 }
+    ops: ["substitute"]
+
+  - name: "bp confusion ba to pa"
+    expected_text: "ば"
+    actual_text: "ぱ"
+    match: false
+    mora_error_rate: 0.55
+    counts_by_kind: { bp_confusion: 1 }
+    ops: ["substitute"]
+
+  - name: "bp confusion kata bi to pi"
+    expected_text: "ビール"
+    actual_text: "ピール"
+    match: false
+    mora_error_rate: 0.1833
+    counts_by_kind: { bp_confusion: 1 }
+    ops: ["substitute", "match", "match"]
+
+  - name: "vowel length shortened chouon"
+    expected_text: "コーヒー"
+    actual_text: "コヒ"
+    match: false
+    mora_error_rate: 0.5
+    counts_by_kind: { vowel_length_shortened: 2 }
+    ops: ["match", "missing", "match", "missing"]
+    html_contains: ['data-kind="vowel_length_shortened"', '[ ]']
+
+  - name: "vowel length shortened aa"
+    expected_text: "おばあさん"
+    actual_text: "おばさん"
+    match: false
+    mora_error_rate: 0.2
+    counts_by_kind: { vowel_length_shortened: 1 }
+    ops: ["match", "match", "missing", "match", "match"]
+
+  - name: "vowel length shortened ou"
+    expected_text: "がっこう"
+    actual_text: "がっこ"
+    match: false
+    mora_error_rate: 0.25
+    counts_by_kind: { vowel_length_shortened: 1 }
+    ops: ["match", "match", "match", "missing"]
+
+  - name: "vowel length shortened ii"
+    expected_text: "おおきい"
+    actual_text: "おおき"
+    match: false
+    mora_error_rate: 0.25
+    counts_by_kind: { vowel_length_shortened: 1 }
+    ops: ["match", "match", "match", "missing"]
+
+  - name: "vowel length added chouon"
+    expected_text: "コヒ"
+    actual_text: "コーヒ"
+    match: false
+    mora_error_rate: 0.5
+    counts_by_kind: { vowel_length_added: 1 }
+    ops: ["match", "extra", "match"]
+
+  - name: "vowel length added aa"
+    expected_text: "おばさん"
+    actual_text: "おばあさん"
+    match: false
+    mora_error_rate: 0.25
+    counts_by_kind: { vowel_length_added: 1 }
+    ops: ["match", "match", "extra", "match", "match"]
+
+  - name: "vowel length added ou"
+    expected_text: "ここ"
+    actual_text: "こうこ"
+    match: false
+    mora_error_rate: 0.5
+    counts_by_kind: { vowel_length_added: 1 }
+    ops: ["match", "extra", "match"]
+
+  - name: "sokuon dropped"
+    expected_text: "がっこう"
+    actual_text: "がこう"
+    match: false
+    mora_error_rate: 0.25
+    counts_by_kind: { sokuon_dropped: 1 }
+    ops: ["match", "missing", "match", "match"]
+    html_contains: ['data-kind="sokuon_dropped"', '[ ]']
+
+  - name: "sokuon added"
+    expected_text: "がこう"
+    actual_text: "がっこう"
+    match: false
+    mora_error_rate: 0.3333
+    counts_by_kind: { sokuon_added: 1 }
+    ops: ["match", "extra", "match", "match"]
+
+  - name: "hatsuon dropped"
+    expected_text: "しんぶん"
+    actual_text: "しぶん"
+    match: false
+    mora_error_rate: 0.25
+    counts_by_kind: { hatsuon_dropped: 1 }
+    ops: ["match", "missing", "match", "match"]
+
+  - name: "hatsuon added"
+    expected_text: "しぶん"
+    actual_text: "しんぶん"
+    match: false
+    mora_error_rate: 0.3333
+    counts_by_kind: { hatsuon_added: 1 }
+    ops: ["match", "extra", "match", "match"]
+
+  - name: "particle wa allowed as kata wa"
+    expected_text: "は"
+    actual_text: "ワ"
+    particles: [0]
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match"]
+
+  - name: "particle he allowed as kata e"
+    expected_text: "へ"
+    actual_text: "エ"
+    particles: [0]
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match"]
+
+  - name: "particle wo allowed as kata o"
+    expected_text: "を"
+    actual_text: "オ"
+    particles: [0]
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match"]
+
+  - name: "particle dropped"
+    expected_text: "わたしは"
+    actual_text: "わたし"
+    particles: [3]
+    match: false
+    mora_error_rate: 0.25
+    counts_by_kind: { particle_dropped: 1 }
+    ops: ["match", "match", "match", "missing"]
+    html_contains: ['data-kind="particle_dropped"']
+
+  - name: "particle misread"
+    expected_text: "わたしは"
+    actual_text: "わたしか"
+    particles: [3]
+    match: false
+    mora_error_rate: 0.25
+    counts_by_kind: { particle_misread: 1 }
+    ops: ["match", "match", "match", "substitute"]
+    html_contains: ['data-kind="particle_misread"']
+
+  - name: "particle he misread"
+    expected_text: "えきへ"
+    actual_text: "えきめ"
+    particles: [2]
+    match: false
+    mora_error_rate: 0.3333
+    counts_by_kind: { particle_misread: 1 }
+    ops: ["match", "match", "substitute"]
+
+  - name: "visual confusable nu vs me"
+    expected_text: "ぬ"
+    actual_text: "め"
+    match: false
+    mora_error_rate: 0.75
+    counts_by_kind: { visual_confusable: 1 }
+    ops: ["substitute"]
+    html_contains: ['data-kind="visual_confusable"']
+
+  - name: "visual confusable wa vs re"
+    expected_text: "わ"
+    actual_text: "れ"
+    match: false
+    mora_error_rate: 0.75
+    counts_by_kind: { visual_confusable: 1 }
+    ops: ["substitute"]
+
+  - name: "visual confusable ru vs ro"
+    expected_text: "る"
+    actual_text: "ろ"
+    match: false
+    mora_error_rate: 0.75
+    counts_by_kind: { visual_confusable: 1 }
+    ops: ["substitute"]
+
+  - name: "visual confusable kata shi vs tsu"
+    expected_text: "シ"
+    actual_text: "ツ"
+    match: false
+    mora_error_rate: 0.75
+    counts_by_kind: { visual_confusable: 1 }
+    ops: ["substitute"]
+
+  - name: "visual confusable kata so vs n"
+    expected_text: "ソ"
+    actual_text: "ン"
+    match: false
+    mora_error_rate: 0.75
+    counts_by_kind: { visual_confusable: 1 }
+    ops: ["substitute"]
+
+  - name: "general substitution unrelated"
+    expected_text: "か"
+    actual_text: "ね"
+    match: false
+    mora_error_rate: 1.0
+    counts_by_kind: { substitution: 1 }
+    ops: ["substitute"]
+
+  - name: "general substitution shared consonant"
+    expected_text: "か"
+    actual_text: "き"
+    match: false
+    mora_error_rate: 0.75
+    counts_by_kind: { substitution: 1 }
+    ops: ["substitute"]
+
+  - name: "mora dropped"
+    expected_text: "あいう"
+    actual_text: "あい"
+    match: false
+    mora_error_rate: 0.3333
+    counts_by_kind: { mora_dropped: 1 }
+    ops: ["match", "match", "missing"]
+
+  - name: "mora added"
+    expected_text: "あい"
+    actual_text: "あいう"
+    match: false
+    mora_error_rate: 0.5
+    counts_by_kind: { mora_added: 1 }
+    ops: ["match", "match", "extra"]
+
+  - name: "combined sokuon dropped and vowel length shortened"
+    expected_text: "がっこう"
+    actual_text: "がこ"
+    match: false
+    mora_error_rate: 0.5
+    counts_by_kind: { sokuon_dropped: 1, vowel_length_shortened: 1 }
+    ops: ["match", "missing", "match", "missing"]
+
+  - name: "double particles he-wa spoken as e-wa"
+    expected_text: "へは"
+    actual_text: "エワ"
+    particles: [0, 1]
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match", "match"]
+
+  - name: "html injection stripped safely in diff"
+    expected_text: "<script>alert(1)</script>がっこう"
+    actual_text: "<b>がっこう</b>"
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match", "match", "match", "match"]
+
+confusables:
+  - { unit: "ぬ", kind: "visual", includes: ["め"] }
+  - { unit: "わ", kind: "visual", includes: ["れ", "ね"] }
+  - { unit: "シ", kind: "visual", includes: ["ツ", "ソ"] }
+  - { unit: "ソ", kind: "visual", includes: ["ン", "シ"] }
+  - { unit: "ク", kind: "visual", includes: ["ワ", "ケ", "タ"] }
+  - { unit: "マ", kind: "visual", includes: ["ム"] }
+  - { unit: "か", kind: "voicing", exact: ["が"] }
+  - { unit: "う", kind: "voicing", exact: ["ゔ"] }
+  - { unit: "は", kind: "handakuten", exact: ["ぱ"] }
+  - { unit: "ば", kind: "phonetic", includes: ["は", "ぱ"] }
+  - { unit: "じ", kind: "phonetic", includes: ["し", "ぢ"] }
+  - { unit: "は", kind: "all", includes: ["ば", "ぱ", "ほ", "わ"] }
+
+distractors:
+  - { word: "がっこう", count: 3, seed: 42 }
+  - { word: "コーヒー", count: 4, seed: 100 }
+  - { word: "しんぶん", count: 3, seed: 7 }
+  - { word: "ぬこ", count: 3, seed: 123 }
+  - { word: "あ", count: 3, seed: 1 }
+  - { word: "パーティー", count: 3, seed: 99 }
+  - { word: "わたし", count: 5, seed: 2027 }
+  - { word: "", count: 3, seed: 42 }

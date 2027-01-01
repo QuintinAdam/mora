@@ -1,0 +1,28 @@
+{
+  "name": "@mora-jp/sim-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-backend interactive FSRS-6 / SM-2 / Leitner workload simulator and Mora Suite Hub.",
+  "license": "MIT",
+  "author": "Quintin Adam",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/QuintinAdam/mora.git",
+    "directory": "packages/mora-sim/web"
+  },
+  "homepage": "https://github.com/QuintinAdam/mora",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mora-jp/sim": "file:../core"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}
