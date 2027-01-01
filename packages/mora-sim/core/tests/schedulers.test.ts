@@ -78,7 +78,39 @@ describe("Leitner scheduler", () => {
     expect(c.lastInterval).toBe(64);
   });
 
-  it("throws on empty schedule", () => {
+  it("throws on empty or invalid schedule and clamps out-of-range box", () => {
     expect(() => reviewLeitnerCard(createLeitnerCard("x"), 3, 0, [])).toThrow();
+    expect(() => reviewLeitnerCard(createLeitnerCard("x"), 3, 0, [1, 0, 4])).toThrow(RangeError);
+    expect(() => reviewLeitnerCard(createLeitnerCard("x"), 3, 0, [1, -2, 4])).toThrow(RangeError);
+    expect(() => reviewLeitnerCard(createLeitnerCard("x"), 3, 0, [1, Number.NaN])).toThrow(RangeError);
+    expect(() => reviewLeitnerCard(createLeitnerCard("x"), 3, 0, [1, Number.POSITIVE_INFINITY])).toThrow(RangeError);
+
+    const oobHigh = { ...createLeitnerCard("high"), box: 99 };
+    const rHigh = reviewLeitnerCard(oobHigh, 2, 0);
+    expect(rHigh.card.box).toBe(4);
+    expect(rHigh.interval).toBe(16);
+
+    const oobLow = { ...createLeitnerCard("low"), box: -3 };
+    const rLow = reviewLeitnerCard(oobLow, 3, 0);
+    expect(rLow.card.box).toBe(1);
+    expect(rLow.interval).toBe(2);
+
+    const nanBox = { ...createLeitnerCard("nan"), box: Number.NaN };
+    expect(() => reviewLeitnerCard(nanBox, 3, 0)).toThrow(RangeError);
+    expect(() => reviewLeitnerCard(createLeitnerCard("x"), 0 as 1, 0)).toThrow(RangeError);
+    expect(() => reviewLeitnerCard(createLeitnerCard("x"), 2.5 as 2, 0)).toThrow(RangeError);
+    expect(() => reviewLeitnerCard(createLeitnerCard("x"), 3, Number.NaN)).toThrow(RangeError);
+  });
+});
+
+describe("SM-2 input validation", () => {
+  it("rejects out-of-range ratings and non-finite inputs", () => {
+    const c = createSm2Card("v");
+    expect(() => reviewSm2Card(c, 0 as 1, 0)).toThrow(RangeError);
+    expect(() => reviewSm2Card(c, 5 as 4, 0)).toThrow(RangeError);
+    expect(() => reviewSm2Card(c, 3.5 as 3, 0)).toThrow(RangeError);
+    expect(() => reviewSm2Card(c, 3, Number.NaN)).toThrow(RangeError);
+    expect(() => reviewSm2Card({ ...c, easeFactor: Number.POSITIVE_INFINITY }, 3, 0)).toThrow(RangeError);
+    expect(() => reviewSm2Card(c, 3, 0, 0)).toThrow(RangeError);
   });
 });

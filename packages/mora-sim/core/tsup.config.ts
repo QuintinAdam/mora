@@ -17,7 +17,7 @@ export default defineConfig([
     dts: false,
     sourcemap: false,
     clean: false,
-    target: "node18",
+    target: "node20",
     platform: "node",
     outDir: "dist",
     banner: {

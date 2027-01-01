@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { DEFAULT_FSRS6_WEIGHTS, type AlgorithmName } from "@mora-jp/sim";
+import { DEFAULT_FSRS6_WEIGHTS, getPreset, type AlgorithmName } from "@mora-jp/sim";
 
 export type AppView = "sim" | "hub";
 
@@ -63,9 +63,12 @@ export function readStateFromHash(): PlaygroundState {
     if (parsed.length > 0) algorithms = parsed;
   }
 
+  const rawPreset = params.get("preset") || DEFAULT_STATE.presetId;
+  const presetId = getPreset(rawPreset) ? rawPreset : DEFAULT_STATE.presetId;
+
   return {
     view,
-    presetId: params.get("preset") || DEFAULT_STATE.presetId,
+    presetId,
     days: Math.round(clampNum(params.get("days"), DEFAULT_STATE.days, 30, 365)),
     newPerDay: Math.round(clampNum(params.get("new"), DEFAULT_STATE.newPerDay, 1, 60)),
     targetRetention: Number(
@@ -79,7 +82,7 @@ export function readStateFromHash(): PlaygroundState {
     unlockAccuracy: Number(
       clampNum(params.get("gate"), DEFAULT_STATE.unlockAccuracy, 0.6, 0.95).toFixed(2),
     ),
-    seed: Math.round(clampNum(params.get("seed"), DEFAULT_STATE.seed, 1, 999999)),
+    seed: Math.round(clampNum(params.get("seed"), DEFAULT_STATE.seed, 0, 999999)),
     algorithms,
     customWeightsText: params.get("w") || DEFAULT_STATE.customWeightsText,
     customYamlText: "",
@@ -105,8 +108,9 @@ export function writeStateToHash(state: PlaygroundState): void {
     params.set("seed", String(state.seed));
   }
   const defaultW = DEFAULT_FSRS6_WEIGHTS.join(", ");
-  if (state.customWeightsText.trim() && state.customWeightsText.trim() !== defaultW) {
-    params.set("w", state.customWeightsText.replace(/\s+/g, ""));
+  const trimmedW = state.customWeightsText.trim();
+  if (trimmedW && trimmedW !== defaultW && parseCustomWeights(trimmedW).weights !== null) {
+    params.set("w", trimmedW.replace(/\s+/g, ""));
   }
   const nextHash = `#${params.toString()}`;
   if (window.location.hash !== nextHash) {
@@ -126,15 +130,29 @@ export function parseCustomWeights(text: string): { weights: number[] | null; er
       }
       raw = parsed;
     } else {
-      raw = trimmed.split(",").map((s) => Number(s.trim()));
+      const parts = trimmed.split(",");
+      if (parts.some((s) => s.trim() === "")) {
+        return {
+          weights: null,
+          error: "Weights list contains an empty entry. Fix it to re-run FSRS-6.",
+        };
+      }
+      raw = parts.map((s) => Number(s.trim()));
     }
     if (raw.length !== 21 || raw.some((v) => typeof v !== "number" || !Number.isFinite(v))) {
       return {
         weights: null,
-        error: `Expected 21 finite numbers (got ${raw.length}). Using defaults until fixed.`,
+        error: `Expected 21 finite numbers (got ${raw.length}). Fix weights to re-run FSRS-6.`,
       };
     }
-    return { weights: raw as number[], error: null };
+    const weights = raw as number[];
+    if (weights.slice(0, 4).some((v) => v <= 0) || weights[20] <= 0) {
+      return {
+        weights: null,
+        error: "Initial stability weights w[0..3] and decay weight w[20] must be > 0.",
+      };
+    }
+    return { weights, error: null };
   } catch {
     return {
       weights: null,

@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: MIT
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { assertWeights } from "./fsrs6.js";
 import { formatCsv, formatJson, formatSvg, formatTable } from "./format.js";
 import { getPreset, listPresets, totalCardsInCurriculum } from "./presets.js";
 import { compareAlgorithms } from "./simulator.js";
 import type { AlgorithmName, Curriculum, SimulationOptions } from "./types.js";
 import { loadCurriculumFromString, validateCurriculumString } from "./yaml.js";
+
+function readPackageVersion(): string {
+  const pkgPath = resolve(dirname(fileURLToPath(import.meta.url)), "../package.json");
+  const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
+  return pkg.version ?? "0.0.0";
+}
 
 function printHelp(): void {
   console.log(`mora-sim — FSRS-6 / SM-2 / Leitner Curriculum Workload Simulator
@@ -25,10 +33,31 @@ Options:
   --unlock-accuracy <r>    DAG prerequisite gate retention threshold (default: 0.85)
   --compare <algos>        Additional algorithms: sm2,leitner (default: none)
   --weights <w0,...,w20>   Custom 21-param FSRS-6 weights (comma-separated or JSON array)
-  --seed <n>               Deterministic PRNG seed (default: 42)
+  --seed <n>               Deterministic non-negative integer PRNG seed (default: 42)
   --format <fmt>           Output format: table | json | csv | svg (default: table)
+  -v, --version            Show CLI version
   -h, --help               Show this help text
 `);
+}
+
+function parseStrictNumber(raw: string, flag: string): number {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    throw new Error(`Invalid numeric value for ${flag}: "${raw}".`);
+  }
+  const num = Number(trimmed);
+  if (!Number.isFinite(num)) {
+    throw new Error(`Invalid numeric value for ${flag}: "${raw}".`);
+  }
+  return num;
+}
+
+function parseStrictSeed(raw: string): number {
+  const num = parseStrictNumber(raw, "--seed");
+  if (!Number.isInteger(num) || num < 0 || num > 0xffffffff) {
+    throw new Error(`--seed must be an integer in 0..4294967295, got "${raw}".`);
+  }
+  return num;
 }
 
 function parseWeightsFlag(raw: string): number[] {
@@ -41,28 +70,30 @@ function parseWeightsFlag(raw: string): number[] {
     }
     nums = parsed;
   } else {
-    nums = trimmed.split(",").map((s) => Number(s.trim()));
+    const parts = trimmed.split(",");
+    if (parts.some((s) => s.trim() === "")) {
+      throw new Error("--weights contains an empty entry.");
+    }
+    nums = parts.map((s) => Number(s.trim()));
   }
   if (nums.length !== 21 || nums.some((n) => typeof n !== "number" || !Number.isFinite(n))) {
     throw new Error(`--weights requires exactly 21 finite numbers, got ${nums.length}.`);
   }
+  assertWeights(nums as number[]);
   return nums as number[];
 }
 
-function parseFlagValue(args: string[], i: number, flag: string): string {
-  const val = args[i + 1];
-  if (val === undefined) {
-    throw new Error(`Missing value for ${flag}.`);
-  }
-  return val;
-}
-
 function loadTarget(target: string): Curriculum {
+  const fullPath = resolve(target);
+  if (existsSync(fullPath) && statSync(fullPath).isFile()) {
+    return loadCurriculumFromString(readFileSync(fullPath, "utf8"));
+  }
   const preset = getPreset(target);
   if (preset) return preset;
-  const fullPath = resolve(target);
-  const content = readFileSync(fullPath, "utf8");
-  return loadCurriculumFromString(content);
+  if (!existsSync(fullPath)) {
+    throw new Error(`Preset or curriculum file not found: ${target}`);
+  }
+  return loadCurriculumFromString(readFileSync(fullPath, "utf8"));
 }
 
 function main(argv: string[]): void {
@@ -71,10 +102,17 @@ function main(argv: string[]): void {
     printHelp();
     process.exit(0);
   }
+  if (args[0] === "-v" || args[0] === "--version") {
+    console.log(`@mora-jp/sim ${readPackageVersion()}`);
+    process.exit(0);
+  }
 
   const cmd = args[0];
 
   if (cmd === "presets") {
+    if (args.length > 1) {
+      throw new Error(`Unexpected argument for 'presets': ${args[1]}`);
+    }
     const presets = listPresets();
     console.log("Built-in Mora Sim curricula:\n");
     for (const p of presets) {
@@ -91,25 +129,37 @@ function main(argv: string[]): void {
       console.error("Error: missing curriculum file path. Usage: mora-sim validate <file.yml>");
       process.exit(1);
     }
+    if (args.length > 2) {
+      throw new Error(`Unexpected argument for 'validate': ${args[2]}`);
+    }
     const content = readFileSync(resolve(file), "utf8");
-    const validation = validateCurriculumString(content);
-    if (validation.valid) {
+    try {
       const curriculum = loadCurriculumFromString(content);
       console.log(
         `VALID: ${curriculum.id} (${curriculum.stages.length} stages, ${totalCardsInCurriculum(curriculum)} cards, DAG acyclic)`,
       );
       return;
+    } catch {
+      const validation = validateCurriculumString(content);
+      console.error(`INVALID: ${file}`);
+      for (const err of validation.errors) {
+        console.error(`  - ${err.path}: ${err.message}`);
+      }
+      process.exit(1);
     }
-    console.error(`INVALID: ${file}`);
-    for (const err of validation.errors) {
-      console.error(`  - ${err.path}: ${err.message}`);
-    }
-    process.exit(1);
   }
 
   if (cmd === "run") {
     const target = args[1];
-    if (!target) {
+    if (!target || target.startsWith("-")) {
+      if (target === "-h" || target === "--help") {
+        printHelp();
+        return;
+      }
+      if (target === "-v" || target === "--version") {
+        console.log(`@mora-jp/sim ${readPackageVersion()}`);
+        return;
+      }
       console.error("Error: missing preset or curriculum file. Usage: mora-sim run <preset|file.yml>");
       process.exit(1);
     }
@@ -119,30 +169,55 @@ function main(argv: string[]): void {
     let format: "table" | "json" | "csv" | "svg" = "table";
 
     for (let i = 2; i < args.length; i++) {
-      const arg = args[i];
-      if (arg === "--days") {
-        opts.days = Number(parseFlagValue(args, i++, arg));
-      } else if (arg === "--new-per-day") {
-        opts.newPerDay = Number(parseFlagValue(args, i++, arg));
-      } else if (arg === "--target-retention") {
-        opts.targetRetention = Number(parseFlagValue(args, i++, arg));
-      } else if (arg === "--accuracy") {
-        opts.accuracy = Number(parseFlagValue(args, i++, arg));
-      } else if (arg === "--review-cap") {
-        opts.reviewCap = Number(parseFlagValue(args, i++, arg));
-      } else if (arg === "--burnout") {
-        opts.burnoutThreshold = Number(parseFlagValue(args, i++, arg));
-      } else if (arg === "--unlock-accuracy") {
-        opts.unlockAccuracy = Number(parseFlagValue(args, i++, arg));
-      } else if (arg === "--seed") {
-        opts.seed = Number(parseFlagValue(args, i++, arg));
-      } else if (arg === "--weights") {
-        opts.weights = parseWeightsFlag(parseFlagValue(args, i++, arg));
-      } else if (arg === "--compare") {
-        const list = parseFlagValue(args, i++, arg)
-          .split(",")
-          .map((s) => s.trim().toLowerCase())
-          .filter(Boolean);
+      const rawArg = args[i];
+      if (rawArg === "-h" || rawArg === "--help") {
+        printHelp();
+        return;
+      }
+      if (rawArg === "-v" || rawArg === "--version") {
+        console.log(`@mora-jp/sim ${readPackageVersion()}`);
+        return;
+      }
+
+      const eqIdx = rawArg.startsWith("--") ? rawArg.indexOf("=") : -1;
+      const flag = eqIdx !== -1 ? rawArg.slice(0, eqIdx) : rawArg;
+      const inlineValue = eqIdx !== -1 ? rawArg.slice(eqIdx + 1) : undefined;
+      const readVal = (): string => {
+        if (inlineValue !== undefined) return inlineValue;
+        const val = args[++i];
+        if (val === undefined || val.startsWith("--")) {
+          throw new Error(`Missing value for ${flag}.`);
+        }
+        return val;
+      };
+
+      if (flag === "--days") {
+        opts.days = parseStrictNumber(readVal(), flag);
+      } else if (flag === "--new-per-day") {
+        opts.newPerDay = parseStrictNumber(readVal(), flag);
+      } else if (flag === "--target-retention") {
+        opts.targetRetention = parseStrictNumber(readVal(), flag);
+      } else if (flag === "--accuracy") {
+        opts.accuracy = parseStrictNumber(readVal(), flag);
+      } else if (flag === "--review-cap") {
+        opts.reviewCap = parseStrictNumber(readVal(), flag);
+      } else if (flag === "--burnout") {
+        opts.burnoutThreshold = parseStrictNumber(readVal(), flag);
+      } else if (flag === "--unlock-accuracy") {
+        opts.unlockAccuracy = parseStrictNumber(readVal(), flag);
+      } else if (flag === "--seed") {
+        opts.seed = parseStrictSeed(readVal());
+      } else if (flag === "--weights") {
+        opts.weights = parseWeightsFlag(readVal());
+      } else if (flag === "--compare") {
+        const rawCompare = readVal().trim();
+        if (!rawCompare) {
+          throw new Error("--compare requires one or more algorithms (fsrs6, sm2, leitner).");
+        }
+        const list = rawCompare.split(",").map((s) => s.trim().toLowerCase());
+        if (list.some((s) => s === "")) {
+          throw new Error("--compare contains an empty algorithm entry.");
+        }
         for (const item of list) {
           if (item === "fsrs6" || item === "sm2" || item === "leitner") {
             if (!algorithms.includes(item)) algorithms.push(item);
@@ -150,18 +225,15 @@ function main(argv: string[]): void {
             throw new Error(`Unknown algorithm '${item}'. Expected fsrs6, sm2, or leitner.`);
           }
         }
-      } else if (arg === "--format") {
-        const fmt = parseFlagValue(args, i++, arg).toLowerCase();
+      } else if (flag === "--format") {
+        const fmt = readVal().trim().toLowerCase();
         if (fmt === "table" || fmt === "json" || fmt === "csv" || fmt === "svg") {
           format = fmt;
         } else {
           throw new Error(`Unknown format '${fmt}'. Expected table, json, csv, or svg.`);
         }
-      } else if (arg === "-h" || arg === "--help") {
-        printHelp();
-        return;
       } else {
-        throw new Error(`Unknown flag: ${arg}`);
+        throw new Error(`Unknown flag: ${rawArg}`);
       }
     }
 

@@ -47,9 +47,24 @@ stages:
     requires: [grammar]
     difficulty: 1.2`;
 
+const SHORT_PRESET_LABELS: Record<string, string> = {
+  "kana-spiral": "Kana Spiral",
+  "core-2k-jp": "Core 2k Vocabulary",
+  "kanji-dag": "Kanji DAG",
+  "medical-cert": "Medical / Cert Exam",
+};
+
+const ALGO_LABELS: Record<AlgorithmName, string> = {
+  fsrs6: "FSRS-6",
+  sm2: "SM-2",
+  leitner: "Leitner",
+};
+
 const THEME_STORAGE_KEY = "mora-sim-theme";
 
 function loadInitialTheme(): "light" | "dark" {
+  const attr = document.documentElement.dataset.theme;
+  if (attr === "dark" || attr === "light") return attr;
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === "dark" || saved === "light") return saved;
@@ -91,11 +106,11 @@ app.innerHTML = `
         </div>
       </a>
       <div class="topbar-actions">
-        <nav class="view-tabs" aria-label="Primary views">
-          <button type="button" class="view-tab" id="tab-sim">Workload Simulator</button>
-          <button type="button" class="view-tab" id="tab-hub">Mora Suite Hub</button>
+        <nav class="view-tabs" role="tablist" aria-label="Primary views">
+          <button type="button" class="view-tab" id="tab-sim" role="tab" aria-selected="true" aria-controls="view-sim">Workload Simulator</button>
+          <button type="button" class="view-tab" id="tab-hub" role="tab" aria-selected="false" aria-controls="view-hub">Mora Suite Hub</button>
         </nav>
-        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle Washi Light and Sumi Dark theme">
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to Sumi Dark theme">
           <span id="theme-label"></span>
         </button>
       </div>
@@ -103,7 +118,7 @@ app.innerHTML = `
   </header>
 
   <main class="container">
-    <section id="view-sim" class="sim-layout">
+    <section id="view-sim" class="sim-layout" role="tabpanel" aria-labelledby="tab-sim">
       <aside class="panel sidebar" aria-label="Simulation controls">
         <div class="sidebar-heading">
           <h2>Parameters</h2>
@@ -116,7 +131,7 @@ app.innerHTML = `
             ${presets
               .map(
                 (p) =>
-                  `<option value="${p.id}">${p.name} (${totalCardsInCurriculum(p).toLocaleString()} cards)</option>`,
+                  `<option value="${p.id}">${SHORT_PRESET_LABELS[p.id] ?? p.name} (${totalCardsInCurriculum(p).toLocaleString()} cards)</option>`,
               )
               .join("")}
             <option value="__custom__" disabled id="opt-custom">Custom YAML Curriculum</option>
@@ -130,7 +145,7 @@ app.innerHTML = `
             <span class="control-val" id="val-days"></span>
           </label>
           <input id="ctrl-days" type="range" min="30" max="365" step="5" />
-          <div class="slider-ticks"><span>30d</span><span>180d</span><span>365d</span></div>
+          <div class="slider-ticks"><span>30d</span><span>198d</span><span>365d</span></div>
         </div>
 
         <div class="control-group">
@@ -139,7 +154,7 @@ app.innerHTML = `
             <span class="control-val" id="val-new"></span>
           </label>
           <input id="ctrl-new" type="range" min="1" max="60" step="1" />
-          <div class="slider-ticks"><span>1</span><span>30</span><span>60</span></div>
+          <div class="slider-ticks"><span>1</span><span>31</span><span>60</span></div>
         </div>
 
         <div class="control-group">
@@ -148,7 +163,7 @@ app.innerHTML = `
             <span class="control-val accent-matcha" id="val-retention"></span>
           </label>
           <input id="ctrl-retention" type="range" min="0.75" max="0.97" step="0.01" />
-          <div class="slider-ticks"><span>75%</span><span>90%</span><span>97%</span></div>
+          <div class="slider-ticks"><span>75%</span><span>86%</span><span>97%</span></div>
         </div>
 
         <div class="control-group">
@@ -157,7 +172,7 @@ app.innerHTML = `
             <span class="control-val" id="val-accuracy"></span>
           </label>
           <input id="ctrl-accuracy" type="range" min="0.75" max="1.15" step="0.01" />
-          <div class="slider-ticks"><span>0.75×</span><span>1.00×</span><span>1.15×</span></div>
+          <div class="slider-ticks"><span>0.75×</span><span>0.95×</span><span>1.15×</span></div>
         </div>
 
         <div class="control-group">
@@ -166,7 +181,7 @@ app.innerHTML = `
             <span class="control-val" id="val-cap"></span>
           </label>
           <input id="ctrl-cap" type="range" min="30" max="400" step="10" />
-          <div class="slider-ticks"><span>30</span><span>200</span><span>400</span></div>
+          <div class="slider-ticks"><span>30</span><span>215</span><span>400</span></div>
         </div>
 
         <div class="control-group">
@@ -175,7 +190,7 @@ app.innerHTML = `
             <span class="control-val accent-shu" id="val-burnout"></span>
           </label>
           <input id="ctrl-burnout" type="range" min="30" max="300" step="5" />
-          <div class="slider-ticks"><span>30</span><span>120</span><span>300</span></div>
+          <div class="slider-ticks"><span>30</span><span>165</span><span>300</span></div>
         </div>
 
         <div class="control-group">
@@ -184,19 +199,19 @@ app.innerHTML = `
             <span class="control-val" id="val-gate"></span>
           </label>
           <input id="ctrl-gate" type="range" min="0.60" max="0.95" step="0.01" />
-          <div class="slider-ticks"><span>60%</span><span>85%</span><span>95%</span></div>
+          <div class="slider-ticks"><span>60%</span><span>78%</span><span>95%</span></div>
         </div>
 
         <div class="control-group">
           <div class="control-label"><span>Schedulers</span></div>
           <div class="algo-toggles">
-            <button type="button" class="algo-chip" data-algo="fsrs6">
+            <button type="button" class="algo-chip" data-algo="fsrs6" aria-pressed="true">
               <span class="swatch"></span><span>FSRS-6</span>
             </button>
-            <button type="button" class="algo-chip" data-algo="sm2">
+            <button type="button" class="algo-chip" data-algo="sm2" aria-pressed="true">
               <span class="swatch"></span><span>SM-2</span>
             </button>
-            <button type="button" class="algo-chip" data-algo="leitner">
+            <button type="button" class="algo-chip" data-algo="leitner" aria-pressed="true">
               <span class="swatch"></span><span>Leitner</span>
             </button>
           </div>
@@ -207,7 +222,7 @@ app.innerHTML = `
           <div class="drawer-body">
             <div class="drawer-note">Paste weights exported from <code>rehearse</code> / <code>rehearse-rails</code> (comma-separated or JSON array).</div>
             <textarea id="ctrl-weights" class="drawer-textarea" spellcheck="false"></textarea>
-            <div id="weights-error" class="drawer-error hidden"></div>
+            <div id="weights-error" class="drawer-error hidden" role="alert"></div>
             <div class="drawer-actions">
               <button type="button" class="btn btn-sm" id="btn-reset-weights">Default weights</button>
             </div>
@@ -219,7 +234,7 @@ app.innerHTML = `
           <div class="drawer-body">
             <div class="drawer-note">Define stages, <code>card_count</code>, and acyclic <code>requires</code> edges to simulate your own deck.</div>
             <textarea id="ctrl-yaml" class="drawer-textarea" style="min-height:132px" spellcheck="false"></textarea>
-            <div id="yaml-error" class="drawer-error hidden"></div>
+            <div id="yaml-error" class="drawer-error hidden" role="alert"></div>
             <div class="drawer-actions">
               <button type="button" class="btn btn-sm btn-primary" id="btn-load-yaml">Load YAML</button>
               <button type="button" class="btn btn-sm" id="btn-clear-yaml">Use Preset</button>
@@ -249,14 +264,9 @@ app.innerHTML = `
           <div class="chart-head">
             <div>
               <h3>Daily Review Load</h3>
-              <p>Scheduled reviews plus new cards introduced each day. Hover to inspect daily counts &amp; backlog.</p>
+              <p>Scheduled reviews plus new cards introduced each day. Hover or focus and press ←/→ to inspect daily counts.</p>
             </div>
-            <div class="chart-legend">
-              <span class="legend-item"><span class="legend-line"></span>FSRS-6</span>
-              <span class="legend-item"><span class="legend-line sm2"></span>SM-2</span>
-              <span class="legend-item"><span class="legend-line leitner"></span>Leitner</span>
-              <span class="legend-item"><span class="legend-band"></span>Burnout</span>
-            </div>
+            <div class="chart-legend" id="legend-load"></div>
           </div>
           <div class="chart-stage" id="chart-load"></div>
         </article>
@@ -264,13 +274,10 @@ app.innerHTML = `
         <article class="panel chart-card">
           <div class="chart-head">
             <div>
-              <h3>Retention &amp; Cumulative Mastery</h3>
-              <p>Latent true retention trajectory (left axis) overlaid on cumulative mastered deck progress (right axis).</p>
+              <h3>Fleet Retrievability &amp; Cumulative Mastery</h3>
+              <p>End-of-day fleet retrievability across introduced cards (left axis) overlaid on mastered deck progress (right axis). Observed due-review pass rate appears in tooltips and KPIs.</p>
             </div>
-            <div class="chart-legend">
-              <span class="legend-item"><span class="legend-line target"></span>Target R</span>
-              <span class="legend-item"><span class="legend-area"></span>Mastered (primary)</span>
-            </div>
+            <div class="chart-legend" id="legend-retention"></div>
           </div>
           <div class="chart-stage" id="chart-retention"></div>
         </article>
@@ -282,7 +289,7 @@ app.innerHTML = `
       </div>
     </section>
 
-    <section id="view-hub" class="hidden"></section>
+    <section id="view-hub" class="hidden" role="tabpanel" aria-labelledby="tab-hub"></section>
   </main>
 
   <footer class="footer">
@@ -330,20 +337,29 @@ const seedDisplay = document.getElementById("seed-display") as HTMLElement;
 const simTitle = document.getElementById("sim-title") as HTMLElement;
 const simSubtitle = document.getElementById("sim-subtitle") as HTMLElement;
 const kpiStrip = document.getElementById("kpi-strip") as HTMLElement;
+const legendLoad = document.getElementById("legend-load") as HTMLElement;
+const legendRetention = document.getElementById("legend-retention") as HTMLElement;
 const chartLoad = document.getElementById("chart-load") as HTMLElement;
 const chartRetention = document.getElementById("chart-retention") as HTMLElement;
 const unlockChips = document.getElementById("unlock-chips") as HTMLElement;
 
 let toastTimer: number | undefined;
+let renderTimer: number | undefined;
+let renderRaf: number | undefined;
+
 function showToast(msg: string): void {
   toast.textContent = msg;
   toast.classList.add("show");
   if (toastTimer) window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => toast.classList.remove("show"), 2200);
+  toastTimer = window.setTimeout(() => toast.classList.remove("show"), 2600);
 }
 
 function copyText(text: string, label = "Copied to clipboard"): void {
-  navigator.clipboard?.writeText(text).then(
+  if (!navigator.clipboard?.writeText) {
+    showToast("Clipboard unavailable — copy URL/text manually");
+    return;
+  }
+  navigator.clipboard.writeText(text).then(
     () => showToast(label),
     () => showToast("Copy unavailable — select text manually"),
   );
@@ -351,12 +367,33 @@ function copyText(text: string, label = "Copied to clipboard"): void {
 
 function syncThemeButton(): void {
   document.documentElement.dataset.theme = currentTheme;
-  themeLabel.textContent = currentTheme === "light" ? "Sumi Dark" : "Washi Light";
+  const nextThemeLabel = currentTheme === "light" ? "Sumi Dark" : "Washi Light";
+  themeLabel.textContent = nextThemeLabel;
+  themeToggle.setAttribute("aria-label", `Switch to ${nextThemeLabel} theme`);
 }
 
 function activeCurriculum(): Curriculum {
   if (customCurriculum) return customCurriculum;
   return getPreset(state.presetId) ?? presets[0];
+}
+
+function syncLegends(): void {
+  const lineClass: Record<AlgorithmName, string> = {
+    fsrs6: "legend-line",
+    sm2: "legend-line sm2",
+    leitner: "legend-line leitner",
+  };
+  const primaryLabel = ALGO_LABELS[state.algorithms[0]] ?? "Primary";
+  legendLoad.innerHTML = [
+    ...state.algorithms.map(
+      (algo) => `<span class="legend-item"><span class="${lineClass[algo]}"></span>${ALGO_LABELS[algo]}</span>`,
+    ),
+    `<span class="legend-item"><span class="legend-band"></span>Burnout</span>`,
+  ].join("");
+  legendRetention.innerHTML = [
+    `<span class="legend-item"><span class="legend-line target"></span>Target R</span>`,
+    `<span class="legend-item"><span class="legend-area"></span>Mastered (${primaryLabel})</span>`,
+  ].join("");
 }
 
 function syncControlsFromState(): void {
@@ -368,8 +405,9 @@ function syncControlsFromState(): void {
   ctrlCap.value = String(state.reviewCap);
   ctrlBurnout.value = String(state.burnoutThreshold);
   ctrlGate.value = String(state.unlockAccuracy);
-  ctrlWeights.value = state.customWeightsText;
-  if (!ctrlYaml.value) ctrlYaml.value = SAMPLE_YAML;
+  if (ctrlWeights.value !== state.customWeightsText) {
+    ctrlWeights.value = state.customWeightsText;
+  }
 
   valDays.textContent = `${state.days} days`;
   valNew.textContent = `${state.newPerDay} / day`;
@@ -382,67 +420,88 @@ function syncControlsFromState(): void {
 
   document.querySelectorAll<HTMLButtonElement>(".algo-chip").forEach((chip) => {
     const algo = chip.dataset.algo as AlgorithmName;
-    chip.classList.toggle("active", state.algorithms.includes(algo));
+    const isActive = state.algorithms.includes(algo);
+    chip.classList.toggle("active", isActive);
+    chip.setAttribute("aria-pressed", String(isActive));
   });
+
+  syncLegends();
 
   const isSim = state.view === "sim";
   viewSim.classList.toggle("hidden", !isSim);
   viewHub.classList.toggle("hidden", isSim);
   tabSim.classList.toggle("active", isSim);
   tabHub.classList.toggle("active", !isSim);
+  tabSim.setAttribute("aria-selected", String(isSim));
+  tabHub.setAttribute("aria-selected", String(!isSim));
 }
 
 function renderKpis(cmp: ComparisonResult): void {
   const primaryAlgo = cmp.algorithms[0];
   const primary = cmp.results[primaryAlgo];
   if (!primary) return;
+  const primaryLabel = ALGO_LABELS[primaryAlgo];
   const k = primary.kpis;
   const altAlgo = cmp.algorithms.find((a) => a !== primaryAlgo);
   const alt = altAlgo ? cmp.results[altAlgo] : undefined;
-  const altLabel = altAlgo === "sm2" ? "SM-2" : altAlgo === "leitner" ? "Leitner" : "FSRS-6";
+  const altLabel = altAlgo ? ALGO_LABELS[altAlgo] : "";
+  const leitnerNote =
+    cmp.algorithms.includes("leitner") && cmp.options.masteredIntervalDays > Math.max(...cmp.options.leitnerSchedule)
+      ? `Note: default 5-box Leitner caps intervals at ${Math.max(...cmp.options.leitnerSchedule)}d, below the ${cmp.options.masteredIntervalDays}d mastered threshold.`
+      : `Cards scheduled with interval >= ${cmp.options.masteredIntervalDays} days.`;
 
+  const labelSuffix = primaryAlgo === "fsrs6" ? "" : ` (${primaryLabel})`;
   const cards = [
     {
-      label: "Peak Daily Load",
+      label: `Peak Load${labelSuffix}`,
       value: `${k.peakDailyReviews}`,
       cls: k.peakDailyReviews > cmp.options.burnoutThreshold ? "warn" : "",
-      sub: alt ? `${altLabel}: ${alt.kpis.peakDailyReviews}` : `${primaryAlgo.toUpperCase()} max`,
+      sub: alt ? `${altLabel}: ${alt.kpis.peakDailyReviews}` : `${primaryLabel} max`,
+      title: `Highest single-day load (reviews + new) for ${primaryLabel}.`,
     },
     {
-      label: "Avg Daily Load",
+      label: `Avg Load${labelSuffix}`,
       value: k.avgDailyReviews.toFixed(1),
       cls: "",
       sub: alt ? `${altLabel}: ${alt.kpis.avgDailyReviews.toFixed(1)}` : "reviews + new",
+      title: `Average daily load (reviews + new) across ${cmp.options.days} days for ${primaryLabel}.`,
     },
     {
-      label: "Final Retention",
+      label: `Retrievability${labelSuffix}`,
       value: `${(k.finalRetention * 100).toFixed(1)}%`,
       cls: k.finalRetention >= cmp.options.targetRetention ? "good" : "warn",
-      sub: `avg ${(k.avgRetention * 100).toFixed(1)}%`,
+      sub:
+        k.avgReviewRetention !== undefined
+          ? `pass ${(k.avgReviewRetention * 100).toFixed(1)}%`
+          : `avg ${(k.avgRetention * 100).toFixed(1)}%`,
+      title: `Final end-of-day fleet retrievability (avg ${(k.avgRetention * 100).toFixed(1)}%) for ${primaryLabel}. 'pass' is the observed success rate on due reviews.`,
     },
     {
-      label: "Mastered Cards",
+      label: `Mastered${labelSuffix}`,
       value: `${k.masteredCards}`,
       cls: "",
       sub: `of ${k.totalCards.toLocaleString()} (${Math.round((k.masteredCards / Math.max(k.totalCards, 1)) * 100)}%)`,
+      title: `${primaryLabel}: ${leitnerNote}`,
     },
     {
-      label: "Burnout Days",
+      label: `Burnout${labelSuffix}`,
       value: `${k.burnoutDays}d`,
       cls: k.burnoutDays > 0 ? "warn" : "good",
       sub: alt ? `${altLabel}: ${alt.kpis.burnoutDays}d` : `>${cmp.options.burnoutThreshold}/day`,
+      title: `Days exceeding ${cmp.options.burnoutThreshold} total cards for ${primaryLabel}.`,
     },
     {
-      label: "Total Study Time",
+      label: `Study Time${labelSuffix}`,
       value: `${(k.totalMinutes / 60).toFixed(1)}h`,
       cls: "",
       sub: alt ? `${altLabel}: ${(alt.kpis.totalMinutes / 60).toFixed(1)}h` : `backlog max ${k.maxBacklog}`,
+      title: `Estimated total study hours for ${primaryLabel}.`,
     },
   ];
 
   kpiStrip.innerHTML = cards
     .map(
-      (c) => `<div class="kpi-card">
+      (c) => `<div class="kpi-card" title="${escapeHtml(c.title)}">
         <div class="kpi-label">${c.label}</div>
         <div class="kpi-value ${c.cls}">${c.value}</div>
         <div class="kpi-sub">${c.sub}</div>
@@ -460,6 +519,14 @@ function escapeHtml(str: string): string {
     .replaceAll("'", "&#39;");
 }
 
+function scheduleRunAndRender(): void {
+  if (renderTimer) window.clearTimeout(renderTimer);
+  if (renderRaf) window.cancelAnimationFrame(renderRaf);
+  renderTimer = window.setTimeout(() => {
+    renderRaf = window.requestAnimationFrame(() => runAndRender());
+  }, 90);
+}
+
 function runAndRender(): void {
   const curriculum = activeCurriculum();
   const total = totalCardsInCurriculum(curriculum);
@@ -468,12 +535,14 @@ function runAndRender(): void {
   simSubtitle.textContent = `${curriculum.stages.length} stages · ${total.toLocaleString()} total cards · ${state.days}-day horizon at ${Math.round(state.targetRetention * 100)}% target retention`;
 
   const parsedW = parseCustomWeights(state.customWeightsText);
-  if (parsedW.error) {
-    weightsError.textContent = parsedW.error;
+  if (parsedW.error || !parsedW.weights) {
+    weightsError.textContent = parsedW.error ?? "Invalid FSRS-6 weights.";
     weightsError.classList.remove("hidden");
-  } else {
-    weightsError.classList.add("hidden");
+    // Skip re-simulation while custom weights are invalid so displayed charts stay truthful.
+    writeStateToHash(state);
+    return;
   }
+  weightsError.classList.add("hidden");
 
   const cmp = compareAlgorithms(curriculum, state.algorithms, {
     days: state.days,
@@ -484,7 +553,7 @@ function runAndRender(): void {
     burnoutThreshold: state.burnoutThreshold,
     unlockAccuracy: state.unlockAccuracy,
     seed: state.seed,
-    weights: parsedW.weights ?? DEFAULT_FSRS6_WEIGHTS,
+    weights: parsedW.weights,
   });
 
   lastComparison = cmp;
@@ -556,7 +625,7 @@ const bindSlider = (el: HTMLInputElement, onChange: (v: number) => void): void =
   el.addEventListener("input", () => {
     onChange(Number(el.value));
     syncControlsFromState();
-    runAndRender();
+    scheduleRunAndRender();
   });
 };
 
@@ -625,7 +694,10 @@ document.getElementById("btn-clear-yaml")?.addEventListener("click", () => {
 
 document.getElementById("btn-share")?.addEventListener("click", () => {
   writeStateToHash(state);
-  copyText(window.location.href, "Share link copied to clipboard");
+  const msg = customCurriculum
+    ? "Share link copied (custom YAML is not encoded in URL hash)"
+    : "Share link copied to clipboard";
+  copyText(window.location.href, msg);
 });
 
 document.getElementById("btn-csv")?.addEventListener("click", () => {
@@ -669,6 +741,15 @@ document.getElementById("btn-reset")?.addEventListener("click", () => {
 });
 
 // Boot
+ctrlYaml.value = SAMPLE_YAML;
 syncThemeButton();
 syncControlsFromState();
 runAndRender();
+
+window.addEventListener("hashchange", () => {
+  customCurriculum = null;
+  optCustom.disabled = true;
+  state = readStateFromHash();
+  syncControlsFromState();
+  runAndRender();
+});

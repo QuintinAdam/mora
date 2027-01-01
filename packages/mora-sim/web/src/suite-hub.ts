@@ -1,187 +1,69 @@
 // SPDX-License-Identifier: MIT
+import { diff, escapeHtml, type DiffOp, type DiffResult } from "@mora-jp/kana";
 import { badgeKanaSvg, badgeSimSvg, badgeSpeechSvg } from "./icons.js";
 
-interface DiffOp {
-  op: "match" | "substitute" | "missing" | "extra";
-  kind:
-    | "match"
-    | "voicing"
-    | "handakuten"
-    | "vowel_length"
-    | "sokuon_dropped"
-    | "sokuon_added"
-    | "missing"
-    | "extra"
-    | "substitution";
-  display: string;
-  badge: string;
-  aria: string;
+function badgeForOp(op: DiffOp): string {
+  if (op.op === "match") return "match";
+  switch (op.kind) {
+    case "voicing":
+      return "゛ voicing";
+    case "handakuten":
+      return "゜ pair";
+    case "bp_confusion":
+      return "b/p pair";
+    case "vowel_length_confused":
+      return "ー length";
+    case "vowel_length_shortened":
+      return "ー short";
+    case "vowel_length_added":
+      return "ー long";
+    case "sokuon_dropped":
+      return "っ drop";
+    case "sokuon_added":
+      return "っ extra";
+    case "hatsuon_dropped":
+      return "ん drop";
+    case "hatsuon_added":
+      return "ん extra";
+    case "particle_dropped":
+    case "particle_misread":
+      return "particle";
+    case "visual_confusable":
+      return "lookalike";
+    case "mora_dropped":
+      return "missing";
+    case "mora_added":
+      return "extra";
+    default:
+      return op.op === "missing" ? "missing" : op.op === "extra" ? "extra" : "diff";
+  }
 }
 
-const VOICING_PAIRS: Record<string, string> = {
-  か: "が", が: "か", き: "ぎ", ぎ: "き", く: "ぐ", ぐ: "く", け: "げ", げ: "け", こ: "ご", ご: "こ",
-  さ: "ざ", ざ: "さ", し: "じ", じ: "し", す: "ず", ず: "す", せ: "ぜ", ぜ: "せ", そ: "ぞ", ぞ: "そ",
-  た: "だ", だ: "た", ち: "ぢ", ぢ: "ち", つ: "づ", づ: "つ", て: "で", で: "て", と: "ど", ど: "と",
-  は: "ば", ば: "は", ひ: "び", び: "ひ", ふ: "ぶ", ぶ: "ふ", へ: "べ", べ: "へ", ほ: "ぼ", ぼ: "ほ",
-};
-
-const HANDAKUTEN_PAIRS: Record<string, string> = {
-  は: "ぱ", ぱ: "は", ひ: "ぴ", ぴ: "ひ", ふ: "ぷ", ぷ: "ふ", へ: "ぺ", ぺ: "へ", ほ: "ぽ", ぽ: "ほ",
-  ば: "ぱ",
-};
-
-const SMALL_KANA = new Set(["ゃ", "ゅ", "ょ", "ぁ", "ぃ", "ぅ", "ぇ", "ぉ", "ャ", "ュ", "ョ", "ァ", "ィ", "ゥ", "ェ", "ォ"]);
-
-function escapeHtml(str: string): string {
-  return str
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+function displayForOp(op: DiffOp): string {
+  switch (op.op) {
+    case "match":
+      return op.actual ?? op.expected ?? "";
+    case "substitute":
+      return `${op.actual ?? ""}→${op.expected ?? ""}`;
+    case "missing":
+      return `[${op.expected ?? ""}]`;
+    case "extra":
+      return op.actual ?? "";
+  }
 }
 
-function splitMorae(text: string): string[] {
-  const chars = Array.from(text.trim());
-  const out: string[] = [];
-  for (const ch of chars) {
-    if (SMALL_KANA.has(ch) && out.length > 0) {
-      out[out.length - 1] += ch;
-    } else {
-      out.push(ch);
-    }
+function ariaForOp(op: DiffOp): string {
+  const kind = op.kind ?? op.op;
+  switch (op.op) {
+    case "match":
+      return `match: ${op.actual ?? ""}`;
+    case "substitute":
+      return `${kind}: expected ${op.expected ?? ""}, got ${op.actual ?? ""}`;
+    case "missing":
+      return `${kind}: missing ${op.expected ?? ""}`;
+    case "extra":
+      return `${kind}: extra ${op.actual ?? ""}`;
   }
-  return out;
-}
-
-function classifyPair(exp: string, act: string): { kind: DiffOp["kind"]; badge: string; cost: number } {
-  if (exp === act) return { kind: "match", badge: "ok", cost: 0 };
-  if (VOICING_PAIRS[exp] === act) return { kind: "voicing", badge: "゛ voicing", cost: 0.55 };
-  if (HANDAKUTEN_PAIRS[exp] === act || (exp === "ぱ" && act === "ば")) {
-    return { kind: "handakuten", badge: "゜ pair", cost: 0.55 };
-  }
-  if ((exp === "う" && act === "お") || (exp === "お" && act === "う") || exp === "ー" || act === "ー") {
-    return { kind: "vowel_length", badge: "ー length", cost: 0.6 };
-  }
-  return { kind: "substitution", badge: "diff", cost: 1.0 };
-}
-
-/**
- * Lightweight Needleman-Wunsch mora diff preview mirroring BRAND_GUIDE.md §5.2.
- */
-function computeMiniDiff(expected: string, actual: string): { ops: DiffOp[]; mer: number } {
-  const e = splitMorae(expected);
-  const a = splitMorae(actual);
-  const n = e.length;
-  const m = a.length;
-
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = 1; i <= n; i++) dp[i][0] = i;
-  for (let j = 1; j <= m; j++) dp[0][j] = j;
-
-  for (let i = 1; i <= n; i++) {
-    for (let j = 1; j <= m; j++) {
-      const subCost = classifyPair(e[i - 1], a[j - 1]).cost;
-      dp[i][j] = Math.min(dp[i - 1][j - 1] + subCost, dp[i - 1][j] + 1, dp[i][j - 1] + 1);
-    }
-  }
-
-  const ops: DiffOp[] = [];
-  let i = n;
-  let j = m;
-  let errors = 0;
-
-  while (i > 0 || j > 0) {
-    if (i > 0 && j > 0) {
-      const cls = classifyPair(e[i - 1], a[j - 1]);
-      if (Math.abs(dp[i][j] - (dp[i - 1][j - 1] + cls.cost)) < 1e-9) {
-        if (cls.kind === "match") {
-          ops.push({
-            op: "match",
-            kind: "match",
-            display: e[i - 1],
-            badge: "match",
-            aria: `${e[i - 1]} matched`,
-          });
-        } else {
-          errors += 1;
-          ops.push({
-            op: "substitute",
-            kind: cls.kind,
-            display: `${a[j - 1]}→${e[i - 1]}`,
-            badge: cls.badge,
-            aria: `${cls.kind}: typed ${a[j - 1]}, expected ${e[i - 1]}`,
-          });
-        }
-        i--;
-        j--;
-        continue;
-      }
-    }
-    if (i > 0 && Math.abs(dp[i][j] - (dp[i - 1][j] + 1)) < 1e-9) {
-      errors += 1;
-      const ch = e[i - 1];
-      if (ch === "っ" || ch === "ッ") {
-        ops.push({
-          op: "missing",
-          kind: "sokuon_dropped",
-          display: ch,
-          badge: "っ drop",
-          aria: `sokuon dropped: missing ${ch}`,
-        });
-      } else if (ch === "う" || ch === "ー" || (i > 1 && ch === "お")) {
-        ops.push({
-          op: "missing",
-          kind: "vowel_length",
-          display: `[${ch}]`,
-          badge: "ー short",
-          aria: `vowel length shortened: missing ${ch}`,
-        });
-      } else {
-        ops.push({
-          op: "missing",
-          kind: "missing",
-          display: `[${ch}]`,
-          badge: "missing",
-          aria: `missing mora ${ch}`,
-        });
-      }
-      i--;
-    } else {
-      errors += 1;
-      const ch = a[j - 1];
-      if (ch === "っ" || ch === "ッ") {
-        ops.push({
-          op: "extra",
-          kind: "sokuon_added",
-          display: ch,
-          badge: "っ extra",
-          aria: `extra sokuon ${ch}`,
-        });
-      } else if (ch === "う" || ch === "ー") {
-        ops.push({
-          op: "extra",
-          kind: "vowel_length",
-          display: ch,
-          badge: "ー long",
-          aria: `vowel length added: extra ${ch}`,
-        });
-      } else {
-        ops.push({
-          op: "extra",
-          kind: "extra",
-          display: ch,
-          badge: "extra",
-          aria: `extra mora ${ch}`,
-        });
-      }
-      j--;
-    }
-  }
-
-  ops.reverse();
-  const mer = n > 0 ? errors / n : m > 0 ? 1 : 0;
-  return { ops, mer };
 }
 
 interface PitchExample {
@@ -213,7 +95,7 @@ const PITCH_EXAMPLES: PitchExample[] = [
     word: "はし (箸)",
     reading: "はし",
     particle: "が",
-    gloss: "High mora 1, Shu downstep after は.",
+    gloss: "High mora 1; downstep after は.",
     morae: ["は", "し"],
     steps: [1, 0, 0],
   },
@@ -240,11 +122,11 @@ const PITCH_EXAMPLES: PitchExample[] = [
 ];
 
 /**
- * Accessible inline pitch-accent SVG strictly matching BRAND_GUIDE.md §5.1.
+ * Accessible inline pitch-accent SVG matching BRAND_GUIDE.md §5.1.
  */
-function renderPitchSvg(ex: PitchExample): string {
-  const moraWidth = 38;
-  const padX = 20;
+function renderPitchSvg(ex: PitchExample, index: number): string {
+  const moraWidth = 36;
+  const padX = 16;
   const yHigh = 22;
   const yLow = 48;
   const totalNodes = ex.morae.length + 1;
@@ -281,8 +163,8 @@ function renderPitchSvg(ex: PitchExample): string {
     })
     .join("");
 
-  const titleId = `pitch-title-${ex.reading}-${ex.nucleus}`;
-  const descId = `pitch-desc-${ex.reading}-${ex.nucleus}`;
+  const titleId = `pitch-title-${index}-${ex.nucleus}`;
+  const descId = `pitch-desc-${index}-${ex.nucleus}`;
 
   return `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-labelledby="${titleId} ${descId}">
     <title id="${titleId}">${ex.word} — ${ex.pattern}</title>
@@ -296,7 +178,7 @@ function renderPitchSvg(ex: PitchExample): string {
 
 const DIFF_SAMPLES = [
   { label: "Voicing か↔が", expected: "かがみ", actual: "かかみ" },
-  { label: "Vowel length お↔おう", expected: "とうきょう", actual: "ときょう" },
+  { label: "Long vowel とう↔と", expected: "とうきょう", actual: "ときょう" },
   { label: "Sokuon きた↔きった", expected: "きった", actual: "きた" },
   { label: "Handakuten は↔ぱ", expected: "ぱん", actual: "はん" },
   { label: "Exact match", expected: "さくら", actual: "さくら" },
@@ -357,7 +239,7 @@ export function renderSuiteHub(container: HTMLElement, onCopy: (text: string) =>
         <ul class="pkg-bullets">
           <li>Preserves <span class="jp">っ</span>, <span class="jp">ん</span>, <span class="jp">ー</span>, and loanword combos</li>
           <li>Accessible non-color-only diff HTML output</li>
-          <li>200+ parity vectors via <code>spec/kana_cases.yaml</code></li>
+          <li>326 parity vectors via <code>spec/kana_cases.yaml</code></li>
         </ul>
         <div class="code-snippet">
           <code>npm install @mora-jp/kana</code>
@@ -429,21 +311,21 @@ export function renderSuiteHub(container: HTMLElement, onCopy: (text: string) =>
           <input id="diff-actual" type="text" value="ときょう" />
         </div>
       </div>
-      <div class="diff-output-box" id="diff-output"></div>
+      <div class="diff-output-box" id="diff-output" aria-live="polite"></div>
     </section>
 
     <section class="panel hub-section">
       <div class="hub-section-head">
         <div>
           <h2><span class="mono" style="font-size:22px">mora-speech</span> Pitch-Accent SVG Gallery</h2>
-          <p>Standardized 38px mora steps, high/low reference rails, Shu Vermilion downstep hooks (<span class="jp">┐</span>), and hollow dashed trailing particles.</p>
+          <p>Standardized 36px mora steps, high/low reference rails, Shu Vermilion downstep hooks (<span class="jp">┐</span>), and hollow dashed trailing particles.</p>
         </div>
       </div>
       <div class="pitch-grid">
         ${PITCH_EXAMPLES.map(
-          (ex) => `<figure class="pitch-card" style="margin:0">
+          (ex, idx) => `<figure class="pitch-card" style="margin:0">
             <span class="pitch-class-pill">${ex.pattern}</span>
-            ${renderPitchSvg(ex)}
+            ${renderPitchSvg(ex, idx)}
             <figcaption style="text-align:center">
               <div class="pitch-word">${ex.word}</div>
               <div class="pitch-gloss">${ex.gloss}</div>
@@ -462,32 +344,35 @@ export function renderSuiteHub(container: HTMLElement, onCopy: (text: string) =>
     });
   });
 
-  // Wire interactive diff preview
+  // Wire interactive diff preview backed by real @mora-jp/kana diff()
   const expInput = container.querySelector("#diff-expected") as HTMLInputElement;
   const actInput = container.querySelector("#diff-actual") as HTMLInputElement;
   const output = container.querySelector("#diff-output") as HTMLElement;
 
   const updateDiff = (): void => {
-    const { ops, mer } = computeMiniDiff(expInput.value, actInput.value);
-    const opHtml = ops
+    const result: DiffResult = diff(expInput.value, actInput.value);
+    const opHtml = result.ops
       .map((o) => {
-        const kind = escapeHtml(o.kind);
-        const aria = escapeHtml(o.aria);
-        const display = escapeHtml(o.display);
-        const badge = escapeHtml(o.badge);
+        const kind = escapeHtml(o.kind ?? o.op);
+        const opType = escapeHtml(o.op);
+        const aria = escapeHtml(ariaForOp(o));
+        const display = escapeHtml(displayForOp(o));
+        const badge = escapeHtml(badgeForOp(o));
         return (
-          `<span class="mora-diff-op" data-kind="${kind}" aria-label="${aria}" title="${aria}">` +
+          `<span class="mora-diff-op mora-diff-${kind}" data-op="${opType}" data-kind="${kind}" aria-label="${aria}" title="${aria}">` +
           `<span class="diff-char">${display}</span>` +
           `<span class="diff-badge">${badge}</span>` +
           `</span>`
         );
       })
       .join("");
-    const status = mer === 0 ? "Exact match" : `Mora Error Rate: ${(mer * 100).toFixed(0)}%`;
-    output.innerHTML = `<div class="diff-ops">${opHtml || '<span class="drawer-note">Type kana above to inspect unit alignment.</span>'}</div>
+    const status = result.match
+      ? "Exact match"
+      : `Mora Error Rate: ${(result.moraErrorRate * 100).toFixed(1)}%`;
+    output.innerHTML = `<div class="mora-diff diff-ops">${opHtml || '<span class="drawer-note">Type kana above to inspect unit alignment.</span>'}</div>
       <div class="diff-summary">
-        <div style="font-weight:600;color:${mer === 0 ? "var(--mora-matcha)" : "var(--mora-shu)"}">${status}</div>
-        <div>${ops.length} aligned unit${ops.length === 1 ? "" : "s"}</div>
+        <div style="font-weight:600;color:${result.match ? "var(--mora-matcha)" : "var(--mora-shu)"}">${status}</div>
+        <div>${result.ops.length} aligned unit${result.ops.length === 1 ? "" : "s"}</div>
       </div>`;
   };
 

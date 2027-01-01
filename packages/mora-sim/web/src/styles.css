@@ -2,6 +2,7 @@
 
 :root,
 [data-theme="light"] {
+  color-scheme: light;
   --mora-bg: #f7f4ee;
   --mora-surface: #ffffff;
   --mora-surface-muted: #eae4d9;
@@ -12,13 +13,18 @@
   --mora-shu: #c83e2b;
   --mora-shu-soft: rgba(200, 62, 43, 0.1);
   --mora-ai: #24406a;
+  --mora-ai-text: #24406a;
   --mora-ai-soft: rgba(36, 64, 106, 0.1);
   --mora-matcha: #3b7a57;
   --mora-matcha-soft: rgba(59, 122, 87, 0.11);
   --mora-kitsune: #b37419;
+  --mora-kitsune-text: #8a5810;
   --mora-kitsune-soft: rgba(179, 116, 25, 0.12);
   --mora-slate: #6b7280;
+  --mora-slate-text: #4b5563;
   --mora-slate-soft: rgba(107, 114, 128, 0.1);
+  --mora-btn-primary-bg: #24406a;
+  --mora-btn-primary-border: #24406a;
 
   --mora-shadow: 0 1px 2px rgba(26, 25, 23, 0.04), 0 8px 24px rgba(26, 25, 23, 0.04);
   --mora-tooltip-bg: rgba(255, 255, 255, 0.96);
@@ -30,6 +36,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --mora-bg: #141519;
   --mora-surface: #1c1e24;
   --mora-surface-muted: #252831;
@@ -40,13 +47,18 @@
   --mora-shu: #e05a47;
   --mora-shu-soft: rgba(224, 90, 71, 0.14);
   --mora-ai: #4a74b4;
+  --mora-ai-text: #7ba3e0;
   --mora-ai-soft: rgba(74, 116, 180, 0.16);
   --mora-matcha: #52a677;
   --mora-matcha-soft: rgba(82, 166, 119, 0.14);
   --mora-kitsune: #d99b3b;
+  --mora-kitsune-text: #d99b3b;
   --mora-kitsune-soft: rgba(217, 155, 59, 0.16);
   --mora-slate: #8e95a2;
+  --mora-slate-text: #a5acb8;
   --mora-slate-soft: rgba(142, 149, 162, 0.14);
+  --mora-btn-primary-bg: #365c96;
+  --mora-btn-primary-border: #4a74b4;
 
   --mora-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 28px rgba(0, 0, 0, 0.28);
   --mora-tooltip-bg: rgba(28, 30, 36, 0.96);
@@ -149,6 +161,7 @@ pre,
 
 .topbar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
@@ -285,7 +298,7 @@ pre,
   font-family: var(--font-mono);
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--mora-ai);
+  color: var(--mora-ai-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -323,6 +336,11 @@ input[type="range"] {
   background: var(--mora-surface-muted);
   outline: none;
   cursor: pointer;
+}
+
+input[type="range"]:focus-visible {
+  outline: 2px solid var(--mora-ai-text);
+  outline-offset: 4px;
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -385,13 +403,13 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .algo-chip[data-algo="fsrs6"].active {
-  color: var(--mora-ai);
+  color: var(--mora-ai-text);
   background: var(--mora-ai-soft);
   border-color: var(--mora-ai);
 }
 
 .algo-chip[data-algo="sm2"].active {
-  color: var(--mora-kitsune);
+  color: var(--mora-kitsune-text);
   background: var(--mora-kitsune-soft);
   border-color: var(--mora-kitsune);
 }
@@ -401,7 +419,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .algo-chip[data-algo="leitner"].active {
-  color: var(--mora-slate);
+  color: var(--mora-slate-text);
   background: var(--mora-slate-soft);
   border-color: var(--mora-slate);
 }
@@ -509,14 +527,14 @@ details.drawer[open] summary::after {
 }
 
 .btn-primary {
-  background: var(--mora-ai);
-  border-color: var(--mora-ai);
+  background: var(--mora-btn-primary-bg);
+  border-color: var(--mora-btn-primary-border);
   color: #f7f4ee;
 }
 
 .btn-primary:hover {
   filter: brightness(1.08);
-  background: var(--mora-ai);
+  background: var(--mora-btn-primary-bg);
 }
 
 .btn-sm {
@@ -695,6 +713,12 @@ details.drawer[open] summary::after {
 .chart-stage {
   position: relative;
   width: 100%;
+  border-radius: 8px;
+}
+
+.chart-stage:focus-visible {
+  outline: 2px solid var(--mora-ai-text);
+  outline-offset: 2px;
 }
 
 .chart-stage svg {
@@ -714,7 +738,8 @@ details.drawer[open] summary::after {
   padding: 9px 11px;
   font-size: 11.5px;
   box-shadow: var(--mora-shadow);
-  min-width: 168px;
+  min-width: 152px;
+  max-width: calc(100% - 16px);
   z-index: 10;
   font-variant-numeric: tabular-nums;
 }
@@ -818,7 +843,7 @@ details.drawer[open] summary::after {
 
 .hub-hero h1 em {
   font-style: italic;
-  color: var(--mora-ai);
+  color: var(--mora-ai-text);
 }
 
 .hub-hero p {
@@ -1006,39 +1031,70 @@ details.drawer[open] summary::after {
 }
 
 .mora-diff-op[data-kind="voicing"],
-.mora-diff-op[data-kind="handakuten"] {
+.mora-diff-op[data-kind="handakuten"],
+.mora-diff-op[data-kind="bp_confusion"],
+.mora-diff-voicing,
+.mora-diff-handakuten,
+.mora-diff-bp_confusion {
   background: var(--mora-kitsune-soft);
   border-bottom: 3px dotted var(--mora-kitsune);
 }
 
-.mora-diff-op[data-kind="vowel_length"] {
+.mora-diff-op[data-kind="vowel_length"],
+.mora-diff-op[data-kind="vowel_length_shortened"],
+.mora-diff-op[data-kind="vowel_length_added"],
+.mora-diff-op[data-kind="vowel_length_confused"],
+.mora-diff-vowel_length_shortened,
+.mora-diff-vowel_length_added,
+.mora-diff-vowel_length_confused {
   background: var(--mora-kitsune-soft);
   border-bottom: 4px double var(--mora-kitsune);
 }
 
 .mora-diff-op[data-kind="sokuon_dropped"],
-.mora-diff-op[data-kind="sokuon_added"] {
+.mora-diff-op[data-kind="sokuon_added"],
+.mora-diff-op[data-kind="hatsuon_dropped"],
+.mora-diff-op[data-kind="hatsuon_added"],
+.mora-diff-sokuon_dropped,
+.mora-diff-sokuon_added,
+.mora-diff-hatsuon_dropped,
+.mora-diff-hatsuon_added {
   background: var(--mora-shu-soft);
   text-decoration: underline wavy var(--mora-shu);
   text-underline-offset: 4px;
 }
 
-.mora-diff-op[data-kind="missing"] {
+.mora-diff-op[data-kind="missing"],
+.mora-diff-op[data-kind="mora_dropped"],
+.mora-diff-op[data-kind="particle_dropped"],
+.mora-diff-op[data-op="missing"],
+.mora-diff-missing {
   border: 1.5px dashed var(--mora-shu);
   color: var(--mora-shu);
   background: transparent;
 }
 
-.mora-diff-op[data-kind="extra"] {
+.mora-diff-op[data-kind="extra"],
+.mora-diff-op[data-kind="mora_added"],
+.mora-diff-op[data-op="extra"],
+.mora-diff-extra {
   background: var(--mora-shu-soft);
   color: var(--mora-shu);
 }
 
-.mora-diff-op[data-kind="extra"] .diff-char {
+.mora-diff-op[data-kind="extra"] .diff-char,
+.mora-diff-op[data-kind="mora_added"] .diff-char,
+.mora-diff-op[data-op="extra"] .diff-char,
+.mora-diff-extra .diff-char {
   text-decoration: line-through;
 }
 
-.mora-diff-op[data-kind="substitution"] {
+.mora-diff-op[data-kind="substitution"],
+.mora-diff-op[data-kind="visual_confusable"],
+.mora-diff-op[data-kind="particle_misread"],
+.mora-diff-substitution,
+.mora-diff-visual_confusable,
+.mora-diff-particle_misread {
   background: var(--mora-shu-soft);
   border-bottom: 2.5px dashed var(--mora-shu);
 }
@@ -1087,7 +1143,7 @@ details.drawer[open] summary::after {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--mora-ai-soft);
-  color: var(--mora-ai);
+  color: var(--mora-ai-text);
 }
 
 .pitch-word {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -19,9 +19,7 @@ function runCli(args: string[]): string {
 
 describe("mora-sim CLI", () => {
   beforeAll(() => {
-    if (!existsSync(cliPath)) {
-      execFileSync("npx", ["tsup"], { cwd: pkgRoot, stdio: "pipe" });
-    }
+    execFileSync("pnpm", ["exec", "tsup"], { cwd: pkgRoot, stdio: "pipe" });
     tempDir = mkdtempSync(join(tmpdir(), "mora-sim-cli-"));
   });
 
@@ -84,5 +82,56 @@ describe("mora-sim CLI", () => {
       "utf8",
     );
     expect(() => runCli(["validate", cycleFile])).toThrow();
+  });
+
+  it("supports --help, --version, --flag=value, and local file precedence", () => {
+    expect(runCli(["--help"])).toContain("--version");
+    expect(runCli(["--version"]).trim()).toMatch(/^@mora-jp\/sim \d+\.\d+\.\d+/);
+
+    const eqOut = runCli([
+      "run",
+      "kana-spiral",
+      "--days=20",
+      "--seed=0",
+      "--compare=sm2",
+      "--format=json",
+    ]);
+    const parsed = JSON.parse(eqOut) as { options: { days: number; seed: number }; algorithms: string[] };
+    expect(parsed.options.days).toBe(20);
+    expect(parsed.options.seed).toBe(0);
+    expect(parsed.algorithms).toEqual(["fsrs6", "sm2"]);
+
+    // Local file named after a preset takes precedence when it actually exists
+    const shadowFile = join(tempDir, "kana-spiral");
+    writeFileSync(
+      shadowFile,
+      `id: local-shadow\nname: Local Shadow\nstages:\n  - id: only\n    name: Only\n    cardCount: 7\n`,
+      "utf8",
+    );
+    const shadowOut = execFileSync(
+      process.execPath,
+      [cliPath, "run", "kana-spiral", "--days=5", "--format=json"],
+      { cwd: tempDir, encoding: "utf8" },
+    );
+    const shadowJson = JSON.parse(shadowOut) as { curriculum: { id: string } };
+    expect(shadowJson.curriculum.id).toBe("local-shadow");
+  });
+
+  it("exits non-zero on invalid flags, malformed numbers, empty weights/compare, and missing files", () => {
+    const badInvocations = [
+      ["run", "kana-spiral", "--unknown"],
+      ["run", "kana-spiral", "--days", "abc"],
+      ["run", "kana-spiral", "--days", "--format", "json"],
+      ["run", "kana-spiral", "--days="],
+      ["run", "kana-spiral", "--seed", "abc"],
+      ["run", "kana-spiral", "--seed", "-1"],
+      ["run", "kana-spiral", "--compare", ""],
+      ["run", "kana-spiral", "--compare", "sm2,"],
+      ["run", "kana-spiral", "--weights", "1,,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20"],
+      ["run", join(tempDir, "does-not-exist.yml")],
+    ];
+    for (const args of badInvocations) {
+      expect(() => runCli(args)).toThrow();
+    }
   });
 });

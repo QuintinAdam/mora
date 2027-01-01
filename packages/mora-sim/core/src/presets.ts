@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: MIT
 import type { Curriculum } from "./types.js";
 
-export const PRESET_CURRICULA: readonly Curriculum[] = Object.freeze([
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Object.keys(value as Record<string, unknown>)) {
+      deepFreeze((value as Record<string, unknown>)[key]);
+    }
+  }
+  return value;
+}
+
+export const PRESET_CURRICULA: readonly Curriculum[] = deepFreeze([
   {
     id: "kana-spiral",
     name: "Kana Real-Word Spiral",
@@ -257,7 +267,7 @@ export const PRESET_CURRICULA: readonly Curriculum[] = Object.freeze([
       },
     ],
   },
-]);
+] as Curriculum[]);
 
 export function listPresets(): readonly Curriculum[] {
   return PRESET_CURRICULA;

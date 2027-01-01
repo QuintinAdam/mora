@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@mora-jp/kana':
+        specifier: file:../../mora-kana/ts
+        version: file:../../mora-kana/ts
       '@mora-jp/sim':
         specifier: file:../core
         version: file:../core
@@ -177,9 +180,13 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@mora-jp/kana@file:../../mora-kana/ts':
+    resolution: {directory: ../../mora-kana/ts, type: directory}
+    engines: {node: '>=20'}
+
   '@mora-jp/sim@file:../core':
     resolution: {directory: ../core, type: directory}
-    engines: {node: '>=18'}
+    engines: {node: '>=20'}
     hasBin: true
 
   '@rollup/rollup-android-arm-eabi@4.71.1':
@@ -500,6 +507,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.25.12':
     optional: true
+
+  '@mora-jp/kana@file:../../mora-kana/ts': {}
 
   '@mora-jp/sim@file:../core': {}
 

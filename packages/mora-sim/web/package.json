@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mora-jp/kana": "file:../../mora-kana/ts",
     "@mora-jp/sim": "file:../core"
   },
   "devDependencies": {

@@ -39,15 +39,34 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+function mixSeed(a: number, b: number, c = 0): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ Math.imul(b + 1, 0xc2b2ae35), 0x27d4eb2f) >>> 0;
+  h = Math.imul(h ^ Math.imul(c + 1, 0x165667b1), 0x85ebca6b) >>> 0;
+  return (h ^ (h >>> 15)) >>> 0;
+}
+
+function assertFiniteInRange(value: number, name: string, lo: number, hi: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < lo || value > hi) {
+    throw new RangeError(`${name} must be a finite number in [${lo}, ${hi}], got ${String(value)}.`);
+  }
+  return value;
+}
+
 interface SimCardState {
+  index: number;
   stageIndex: number;
   intrinsicDifficulty: number;
   introduced: boolean;
   unlocked: boolean;
-  /** Latent "true" memory stability for ground-truth learner recall modeling (independent of scheduler). */
+  /** Number of reviews completed on this card (used for paired per-card RNG streams). */
+  reviewCount: number;
+  /** Latent "true" memory state for ground-truth learner recall modeling (independent of scheduler). */
   trueStability: number;
+  trueDifficulty: number | null;
+  trueReps: number;
+  trueLapses: number;
   trueLastReviewDay: number | null;
-  lastRecalled: boolean;
   /** Scheduler-specific card state. */
   fsrs: Fsrs6Card;
   sm2: Sm2Card;
@@ -71,8 +90,8 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /**
- * Estimate recall probability from the learner's latent memory state, adjusted by
- * curriculum stage difficulty and learner accuracy multiplier.
+ * Estimate recall probability from the learner's latent memory state, applying learner
+ * accuracy once without double-compounding it into latent stability.
  */
 function trueRecallProbability(
   card: SimCardState,
@@ -83,8 +102,7 @@ function trueRecallProbability(
   if (!card.introduced || card.trueLastReviewDay === null) return 0;
   const elapsed = Math.max(0, day - card.trueLastReviewDay);
   const baseR = forgettingCurve(elapsed, card.trueStability, weights);
-  // Adjust slightly by accuracy multiplier & stage difficulty
-  const adjusted = Math.pow(Math.max(baseR, 1e-6), card.intrinsicDifficulty / Math.max(accuracy, 0.35));
+  const adjusted = Math.pow(Math.max(baseR, 1e-6), 1 / accuracy);
   return clamp(adjusted, 0.05, 0.995);
 }
 
@@ -122,34 +140,64 @@ export function resolveSimulationOptions(
   if (leitnerSchedule.length === 0) {
     throw new Error("leitnerSchedule must contain at least one positive day interval.");
   }
+  for (let i = 0; i < leitnerSchedule.length; i++) {
+    const entry = leitnerSchedule[i];
+    if (typeof entry !== "number" || !Number.isFinite(entry) || entry <= 0) {
+      throw new RangeError(
+        `leitnerSchedule[${i}] must be a finite number > 0, got ${String(entry)}.`,
+      );
+    }
+  }
+
+  const rawSeed = options.seed ?? 42;
+  if (typeof rawSeed !== "number" || !Number.isFinite(rawSeed) || !Number.isInteger(rawSeed) || rawSeed < 0) {
+    throw new RangeError(`seed must be a non-negative finite integer, got ${String(rawSeed)}.`);
+  }
+
+  const masteredIntervalDays = assertFiniteInRange(
+    options.masteredIntervalDays ?? 21,
+    "masteredIntervalDays",
+    1,
+    36500,
+  );
+  const maxIntervalDays = assertFiniteInRange(
+    options.maxIntervalDays ?? 36500,
+    "maxIntervalDays",
+    1,
+    365000,
+  );
 
   return {
-    days: Math.min(Math.max(Math.round(options.days ?? 180), 1), 730),
-    newPerDay: Math.min(Math.max(Math.round(options.newPerDay ?? 15), 0), 500),
-    targetRetention: clamp(options.targetRetention ?? 0.9, 0.7, 0.99),
-    accuracy: clamp(options.accuracy ?? 1.0, 0.5, 1.3),
-    reviewCap: Math.min(Math.max(Math.round(options.reviewCap ?? 200), 1), 5000),
-    burnoutThreshold: Math.min(Math.max(Math.round(options.burnoutThreshold ?? 120), 1), 5000),
-    unlockAccuracy: clamp(
+    days: Math.round(assertFiniteInRange(options.days ?? 180, "days", 1, 730)),
+    newPerDay: Math.round(assertFiniteInRange(options.newPerDay ?? 15, "newPerDay", 0, 500)),
+    targetRetention: assertFiniteInRange(options.targetRetention ?? 0.9, "targetRetention", 0.7, 0.99),
+    accuracy: assertFiniteInRange(options.accuracy ?? 1.0, "accuracy", 0.5, 1.3),
+    reviewCap: Math.round(assertFiniteInRange(options.reviewCap ?? 200, "reviewCap", 1, 5000)),
+    burnoutThreshold: Math.round(
+      assertFiniteInRange(options.burnoutThreshold ?? 120, "burnoutThreshold", 1, 5000),
+    ),
+    unlockAccuracy: assertFiniteInRange(
       options.unlockAccuracy ?? curriculum.defaultUnlockAccuracy ?? 0.85,
+      "unlockAccuracy",
       0.5,
       0.99,
     ),
-    unlockCoverage: clamp(
+    unlockCoverage: assertFiniteInRange(
       options.unlockCoverage ?? curriculum.defaultUnlockCoverage ?? 0.85,
+      "unlockCoverage",
       0.1,
       1.0,
     ),
-    seed: (options.seed ?? 42) >>> 0,
-    masteredIntervalDays: Math.max(Math.round(options.masteredIntervalDays ?? 21), 1),
-    maxIntervalDays: Math.max(Math.round(options.maxIntervalDays ?? 36500), 1),
+    seed: rawSeed >>> 0,
+    masteredIntervalDays: Math.round(masteredIntervalDays),
+    maxIntervalDays: Math.round(maxIntervalDays),
     weights,
     leitnerSchedule,
   };
 }
 
 /**
- * Run a deterministic workload simulation for a single scheduler algorithm.
+ * Run a deterministic, zero-fuzz workload simulation for a single scheduler algorithm.
  */
 export function runSimulation(
   curriculum: Curriculum,
@@ -157,13 +205,6 @@ export function runSimulation(
   rawOptions: SimulationOptions = {},
 ): SimulationResult {
   const opts = resolveSimulationOptions(curriculum, rawOptions);
-  const rng = mulberry32(
-    opts.seed ^ (algorithm === "fsrs6" ? 0x10101 : algorithm === "sm2" ? 0x20202 : 0x30303),
-  );
-  // Keep PRNG seed aligned across algorithms so identical curriculum + accuracy share similar RNG character.
-  // Actually, to ensure bit-exact cross-run determinism AND fair side-by-side comparison, derive identical seed per algorithm.
-  const sharedRng = mulberry32(opts.seed);
-  void rng;
 
   const secondsPerNew = curriculum.secondsPerNew ?? 20;
   const secondsPerReview = curriculum.secondsPerReview ?? 7;
@@ -179,26 +220,31 @@ export function runSimulation(
     }
   });
 
-  // Allocate card pool grouped by stage
+  // Allocate card pool grouped by stage with per-card keyed difficulty variance
+  // so every scheduler faces identical cards and paired common random numbers.
   const cards: SimCardState[] = [];
   const stageCardIndices: number[][] = curriculum.stages.map(() => []);
 
   curriculum.stages.forEach((stage, stageIdx) => {
     const baseDiff = stage.difficulty ?? 1.0;
     for (let c = 0; c < stage.cardCount; c++) {
-      // Slight per-card variance in difficulty drawn deterministically from sharedRng
-      const variance = (sharedRng() - 0.5) * 0.28;
+      const idx = cards.length;
+      const cardInitRng = mulberry32(mixSeed(opts.seed, idx, 0));
+      const variance = (cardInitRng() - 0.5) * 0.28;
       const intrinsicDifficulty = clamp(baseDiff + variance, 0.55, 1.85);
       const id = `${stage.id}:${c}`;
-      const idx = cards.length;
       cards.push({
+        index: idx,
         stageIndex: stageIdx,
         intrinsicDifficulty,
         introduced: false,
         unlocked: stageUnlocked[stageIdx],
+        reviewCount: 0,
         trueStability: 0,
+        trueDifficulty: null,
+        trueReps: 0,
+        trueLapses: 0,
         trueLastReviewDay: null,
-        lastRecalled: false,
         fsrs: createFsrs6Card(id),
         sm2: createSm2Card(id),
         leitner: createLeitnerCard(id),
@@ -208,14 +254,15 @@ export function runSimulation(
   });
 
   const applyReview = (card: SimCardState, rating: Rating, day: number, isNew: boolean): void => {
-    // Update latent ground-truth memory using FSRS-6 dynamics under default weights
-    // scaled by the card's intrinsic difficulty & learner accuracy.
+    // Update latent ground-truth memory using FSRS-6 dynamics under default weights,
+    // persisting difficulty/reps/lapses across reviews. Learner accuracy is applied once
+    // in trueRecallProbability so it never double-compounds with stability.
     const truthResult = reviewFsrs6Card(
       {
-        stability: card.trueStability > 0 ? card.trueStability : null,
-        difficulty: card.trueLastReviewDay === null ? null : clamp(5.0 * card.intrinsicDifficulty, 1, 10),
-        reps: isNew ? 0 : 1,
-        lapses: 0,
+        stability: card.trueReps > 0 ? card.trueStability : null,
+        difficulty: card.trueDifficulty,
+        reps: card.trueReps,
+        lapses: card.trueLapses,
         lastReviewDay: card.trueLastReviewDay,
         dueDay: 0,
         lastInterval: 0,
@@ -226,12 +273,25 @@ export function runSimulation(
       DEFAULT_FSRS6_WEIGHTS,
       opts.maxIntervalDays,
     );
-    card.trueStability = Math.max(
-      0.1,
-      (truthResult.card.stability ?? 0.5) * clamp(opts.accuracy, 0.55, 1.25) / Math.sqrt(card.intrinsicDifficulty),
-    );
-    card.trueLastReviewDay = day;
-    card.lastRecalled = rating >= 2;
+    const updatedTruth = truthResult.card;
+    if (isNew) {
+      card.trueStability = Math.max(
+        0.1,
+        (updatedTruth.stability ?? 0.5) / Math.sqrt(card.intrinsicDifficulty),
+      );
+      card.trueDifficulty = clamp(
+        (updatedTruth.difficulty ?? 5.0) * card.intrinsicDifficulty,
+        1,
+        10,
+      );
+    } else {
+      card.trueStability = Math.max(0.1, updatedTruth.stability ?? 0.5);
+      card.trueDifficulty = updatedTruth.difficulty;
+    }
+    card.trueReps = updatedTruth.reps;
+    card.trueLapses = updatedTruth.lapses;
+    card.trueLastReviewDay = updatedTruth.lastReviewDay;
+    card.reviewCount += 1;
 
     if (algorithm === "fsrs6") {
       card.fsrs = reviewFsrs6Card(
@@ -257,6 +317,8 @@ export function runSimulation(
 
   const daily: DailyPoint[] = [];
   let totalReviews = 0;
+  let totalDueReviewsPassed = 0;
+  let lastReviewRetention: number | undefined;
   let totalNewCards = 0;
   let peakDailyReviews = 0;
   let burnoutDays = 0;
@@ -315,13 +377,16 @@ export function runSimulation(
     const reviewsToday = Math.min(dueIndices.length, opts.reviewCap);
     const backlog = dueIndices.length - reviewsToday;
     let lapsesToday = 0;
+    let passedToday = 0;
 
     for (let i = 0; i < reviewsToday; i++) {
       const card = cards[dueIndices[i]];
+      const cardRng = mulberry32(mixSeed(opts.seed, card.index, card.reviewCount + 1));
       const rProb = trueRecallProbability(card, day, opts.accuracy, DEFAULT_FSRS6_WEIGHTS);
-      const recalled = sharedRng() < rProb;
-      const rating = sampleRating(recalled, rProb, sharedRng, false);
+      const recalled = cardRng() < rProb;
+      const rating = sampleRating(recalled, rProb, cardRng, false);
       if (rating === 1) lapsesToday++;
+      else passedToday++;
       applyReview(card, rating, day, false);
     }
 
@@ -332,9 +397,10 @@ export function runSimulation(
         const card = cards[i];
         if (!card.unlocked || card.introduced) continue;
         card.introduced = true;
+        const cardRng = mulberry32(mixSeed(opts.seed, card.index, card.reviewCount + 1));
         const firstRecallProb = clamp((0.86 * opts.accuracy) / Math.sqrt(card.intrinsicDifficulty), 0.35, 0.96);
-        const recalled = sharedRng() < firstRecallProb;
-        const rating = sampleRating(recalled, firstRecallProb, sharedRng, true);
+        const recalled = cardRng() < firstRecallProb;
+        const rating = sampleRating(recalled, firstRecallProb, cardRng, true);
         if (rating === 1) lapsesToday++;
         applyReview(card, rating, day, true);
         newToday++;
@@ -359,12 +425,19 @@ export function runSimulation(
       }
     }
 
-    const trueRetention = introducedCards > 0 ? retentionSum / introducedCards : 1;
+    const trueRetention =
+      introducedCards > 0 ? retentionSum / introducedCards : cards.length === 0 ? 0 : 1;
+    const reviewRetention =
+      reviewsToday > 0 ? Number((passedToday / reviewsToday).toFixed(4)) : undefined;
+    if (reviewRetention !== undefined) {
+      lastReviewRetention = reviewRetention;
+    }
     const totalLoad = reviewsToday + newToday;
     const minutes = (reviewsToday * secondsPerReview + newToday * secondsPerNew) / 60;
     const burnout = totalLoad > opts.burnoutThreshold;
 
     totalReviews += reviewsToday;
+    totalDueReviewsPassed += passedToday;
     totalNewCards += newToday;
     if (totalLoad > peakDailyReviews) peakDailyReviews = totalLoad;
     if (burnout) burnoutDays++;
@@ -383,6 +456,7 @@ export function runSimulation(
       totalLoad,
       backlog,
       retention: Number(trueRetention.toFixed(4)),
+      ...(reviewRetention !== undefined ? { reviewRetention } : {}),
       unlockedCards,
       introducedCards,
       masteredCards,
@@ -394,7 +468,13 @@ export function runSimulation(
   const last = daily[daily.length - 1];
   const avgDailyReviews = Number(((totalReviews + totalNewCards) / opts.days).toFixed(2));
   const avgRetention =
-    retentionWeightTotal > 0 ? Number((retentionWeightedSum / retentionWeightTotal).toFixed(4)) : 1;
+    retentionWeightTotal > 0
+      ? Number((retentionWeightedSum / retentionWeightTotal).toFixed(4))
+      : cards.length === 0
+        ? 0
+        : 1;
+  const avgReviewRetention =
+    totalReviews > 0 ? Number((totalDueReviewsPassed / totalReviews).toFixed(4)) : undefined;
 
   return {
     algorithm,
@@ -408,7 +488,9 @@ export function runSimulation(
       avgDailyReviews,
       peakDailyReviews,
       avgRetention,
-      finalRetention: last ? last.retention : 1,
+      finalRetention: last ? last.retention : cards.length === 0 ? 0 : 1,
+      ...(avgReviewRetention !== undefined ? { avgReviewRetention } : {}),
+      ...(lastReviewRetention !== undefined ? { finalReviewRetention: lastReviewRetention } : {}),
       masteredCards: last ? last.masteredCards : 0,
       unlockedCards: last ? last.unlockedCards : 0,
       totalCards: cards.length,

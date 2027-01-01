@@ -11,6 +11,57 @@ import type { Curriculum, StageDefinition, ValidationIssue, ValidationResult } f
  * - Quoted strings (`"..."`, `'...'`), numbers, booleans, null
  * - Direct JSON documents (since JSON is valid YAML 1.2)
  */
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const MAX_DEPTH = 64;
+const MAX_TOTAL_CARDS = 100_000;
+
+function setSafeProperty(
+  target: Record<string, unknown>,
+  key: string,
+  value: unknown,
+  lineNo?: number,
+): void {
+  if (FORBIDDEN_KEYS.has(key)) {
+    throw new Error(
+      `Forbidden key '${key}'${lineNo !== undefined ? ` at line ${lineNo}` : ""}.`,
+    );
+  }
+  Object.defineProperty(target, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+function assertSafeObjectGraph(root: unknown): void {
+  const stack: Array<{ node: unknown; depth: number }> = [{ node: root, depth: 0 }];
+  while (stack.length > 0) {
+    const { node, depth } = stack.pop()!;
+    if (depth > MAX_DEPTH) {
+      throw new Error(`Curriculum nesting exceeds maximum depth of ${MAX_DEPTH}.`);
+    }
+    if (!node || typeof node !== "object") continue;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        if (item && typeof item === "object") {
+          stack.push({ node: item, depth: depth + 1 });
+        }
+      }
+      continue;
+    }
+    for (const key of Object.keys(node as Record<string, unknown>)) {
+      if (FORBIDDEN_KEYS.has(key)) {
+        throw new Error(`Forbidden key '${key}' in curriculum input.`);
+      }
+      const val = (node as Record<string, unknown>)[key];
+      if (val && typeof val === "object") {
+        stack.push({ node: val, depth: depth + 1 });
+      }
+    }
+  }
+}
+
 interface TokenLine {
   indent: number;
   content: string;
@@ -46,8 +97,11 @@ function tokenizeYaml(source: string): TokenLine[] {
   for (let i = 0; i < rawLines.length; i++) {
     const withoutComment = stripComment(rawLines[i]).trimEnd();
     if (!withoutComment.trim()) continue;
-    const indentMatch = withoutComment.match(/^[ ]*/);
-    const indent = indentMatch ? indentMatch[0].length : 0;
+    const leadingWs = withoutComment.match(/^[ \t]*/)?.[0] ?? "";
+    if (leadingWs.includes("\t")) {
+      throw new Error(`Tab indentation is not allowed at line ${i + 1}; use spaces.`);
+    }
+    const indent = leadingWs.length;
     const content = withoutComment.slice(indent);
     if (content === "---" || content === "...") continue;
     tokens.push({ indent, content, lineNo: i + 1 });
@@ -55,23 +109,33 @@ function tokenizeYaml(source: string): TokenLine[] {
   return tokens;
 }
 
-function parseScalar(raw: string): unknown {
+function parseScalar(raw: string, lineNo?: number): unknown {
+  const loc = lineNo !== undefined ? ` at line ${lineNo}` : "";
   const trimmed = raw.trim();
   if (trimmed === "" || trimmed === "null" || trimmed === "~") return null;
   if (trimmed === "true") return true;
   if (trimmed === "false") return false;
 
-  if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) {
+  if (trimmed.startsWith('"')) {
+    if (!trimmed.endsWith('"') || trimmed.length < 2) {
+      throw new Error(`Unterminated double-quoted string${loc}.`);
+    }
     try {
       return JSON.parse(trimmed);
     } catch {
-      return trimmed.slice(1, -1);
+      throw new Error(`Malformed double-quoted string escape${loc}: ${trimmed}`);
     }
   }
-  if (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2) {
+  if (trimmed.startsWith("'")) {
+    if (!trimmed.endsWith("'") || trimmed.length < 2) {
+      throw new Error(`Unterminated single-quoted string${loc}.`);
+    }
     return trimmed.slice(1, -1).replace(/''/g, "'");
   }
-  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+  if (trimmed.startsWith("[")) {
+    if (!trimmed.endsWith("]")) {
+      throw new Error(`Unclosed flow sequence${loc}.`);
+    }
     const inner = trimmed.slice(1, -1).trim();
     if (!inner) return [];
     const items: unknown[] = [];
@@ -88,14 +152,17 @@ function parseScalar(raw: string): unknown {
       if (ch === "'" && !inDouble) inSingle = !inSingle;
       else if (ch === '"' && !inSingle) inDouble = !inDouble;
       else if (ch === "," && !inSingle && !inDouble) {
-        items.push(parseScalar(current));
+        items.push(parseScalar(current, lineNo));
         current = "";
         continue;
       }
       current += ch;
     }
+    if (inSingle || inDouble) {
+      throw new Error(`Unterminated quoted string inside flow sequence${loc}.`);
+    }
     if (current.trim().length > 0) {
-      items.push(parseScalar(current));
+      items.push(parseScalar(current, lineNo));
     }
     return items;
   }
@@ -141,23 +208,32 @@ class YamlParser {
 
   parse(): unknown {
     if (this.lines.length === 0) return {};
-    return this.parseNode(this.lines[0].indent);
+    return this.parseNode(this.lines[0].indent, 0);
   }
 
   private peek(): TokenLine | undefined {
     return this.lines[this.index];
   }
 
-  private parseNode(minIndent: number): unknown {
+  private parseNode(minIndent: number, depth: number): unknown {
+    if (depth > MAX_DEPTH) {
+      const lineNo = this.peek()?.lineNo;
+      throw new Error(
+        `YAML nesting exceeds maximum depth of ${MAX_DEPTH}${lineNo !== undefined ? ` at line ${lineNo}` : ""}.`,
+      );
+    }
     const line = this.peek();
     if (!line || line.indent < minIndent) return null;
     if (line.content === "-" || line.content.startsWith("- ")) {
-      return this.parseSequence(line.indent);
+      return this.parseSequence(line.indent, depth);
     }
-    return this.parseMapping(line.indent);
+    return this.parseMapping(line.indent, depth);
   }
 
-  private parseSequence(seqIndent: number): unknown[] {
+  private parseSequence(seqIndent: number, depth: number): unknown[] {
+    if (depth > MAX_DEPTH) {
+      throw new Error(`YAML nesting exceeds maximum depth of ${MAX_DEPTH}.`);
+    }
     const result: unknown[] = [];
     while (this.index < this.lines.length) {
       const line = this.lines[this.index];
@@ -173,7 +249,7 @@ class YamlParser {
       if (!afterDash) {
         const next = this.peek();
         if (next && next.indent > seqIndent) {
-          result.push(this.parseNode(next.indent));
+          result.push(this.parseNode(next.indent, depth + 1));
         } else {
           result.push(null);
         }
@@ -186,28 +262,33 @@ class YamlParser {
         if (kv.rest === "") {
           const next = this.peek();
           if (next && next.indent > seqIndent) {
-            obj[kv.key] = this.parseNode(next.indent);
+            setSafeProperty(obj, kv.key, this.parseNode(next.indent, depth + 1), line.lineNo);
           } else {
-            obj[kv.key] = null;
+            setSafeProperty(obj, kv.key, null, line.lineNo);
           }
         } else {
-          obj[kv.key] = parseScalar(kv.rest);
+          setSafeProperty(obj, kv.key, parseScalar(kv.rest, line.lineNo), line.lineNo);
         }
         // Parse sibling keys indented deeper than the `-`
         const next = this.peek();
         if (next && next.indent > seqIndent) {
-          const rest = this.parseMapping(next.indent);
-          Object.assign(obj, rest);
+          const rest = this.parseMapping(next.indent, depth + 1);
+          for (const key of Object.keys(rest)) {
+            setSafeProperty(obj, key, rest[key], next.lineNo);
+          }
         }
         result.push(obj);
       } else {
-        result.push(parseScalar(afterDash));
+        result.push(parseScalar(afterDash, line.lineNo));
       }
     }
     return result;
   }
 
-  private parseMapping(mapIndent: number): Record<string, unknown> {
+  private parseMapping(mapIndent: number, depth: number): Record<string, unknown> {
+    if (depth > MAX_DEPTH) {
+      throw new Error(`YAML nesting exceeds maximum depth of ${MAX_DEPTH}.`);
+    }
     const result: Record<string, unknown> = {};
     while (this.index < this.lines.length) {
       const line = this.lines[this.index];
@@ -226,14 +307,14 @@ class YamlParser {
       if (kv.rest === "") {
         const next = this.peek();
         if (next && next.indent > mapIndent) {
-          result[kv.key] = this.parseNode(next.indent);
+          setSafeProperty(result, kv.key, this.parseNode(next.indent, depth + 1), line.lineNo);
         } else if (next && next.indent === mapIndent && (next.content === "-" || next.content.startsWith("- "))) {
-          result[kv.key] = this.parseSequence(next.indent);
+          setSafeProperty(result, kv.key, this.parseSequence(next.indent, depth + 1), line.lineNo);
         } else {
-          result[kv.key] = null;
+          setSafeProperty(result, kv.key, null, line.lineNo);
         }
       } else {
-        result[kv.key] = parseScalar(kv.rest);
+        setSafeProperty(result, kv.key, parseScalar(kv.rest, line.lineNo), line.lineNo);
       }
     }
     return result;
@@ -246,7 +327,9 @@ export function parseCurriculumYaml(source: string): unknown {
     throw new Error("Curriculum input is empty.");
   }
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-    return JSON.parse(trimmed) as unknown;
+    const parsed = JSON.parse(trimmed) as unknown;
+    assertSafeObjectGraph(parsed);
+    return parsed;
   }
   const tokens = tokenizeYaml(source);
   return new YamlParser(tokens).parse();
@@ -276,33 +359,53 @@ export function validateCurriculum(input: unknown): ValidationResult {
   if (raw.description !== undefined && typeof raw.description !== "string") {
     errors.push({ path: "description", message: "Curriculum 'description' must be a string." });
   }
+  if (raw.domain !== undefined && typeof raw.domain !== "string") {
+    errors.push({ path: "domain", message: "Curriculum 'domain' must be a string." });
+  }
   if (
     raw.secondsPerReview !== undefined &&
-    (typeof raw.secondsPerReview !== "number" || raw.secondsPerReview <= 0)
+    (typeof raw.secondsPerReview !== "number" ||
+      !Number.isFinite(raw.secondsPerReview) ||
+      raw.secondsPerReview <= 0)
   ) {
     errors.push({
       path: "secondsPerReview",
-      message: "'secondsPerReview' must be a positive number.",
+      message: "'secondsPerReview' must be a positive finite number.",
     });
   }
   if (
     raw.secondsPerNew !== undefined &&
-    (typeof raw.secondsPerNew !== "number" || raw.secondsPerNew <= 0)
+    (typeof raw.secondsPerNew !== "number" ||
+      !Number.isFinite(raw.secondsPerNew) ||
+      raw.secondsPerNew <= 0)
   ) {
     errors.push({
       path: "secondsPerNew",
-      message: "'secondsPerNew' must be a positive number.",
+      message: "'secondsPerNew' must be a positive finite number.",
     });
   }
   if (
     raw.defaultUnlockAccuracy !== undefined &&
     (typeof raw.defaultUnlockAccuracy !== "number" ||
+      !Number.isFinite(raw.defaultUnlockAccuracy) ||
       raw.defaultUnlockAccuracy <= 0 ||
       raw.defaultUnlockAccuracy > 1)
   ) {
     errors.push({
       path: "defaultUnlockAccuracy",
-      message: "'defaultUnlockAccuracy' must be a number in (0, 1].",
+      message: "'defaultUnlockAccuracy' must be a finite number in (0, 1].",
+    });
+  }
+  if (
+    raw.defaultUnlockCoverage !== undefined &&
+    (typeof raw.defaultUnlockCoverage !== "number" ||
+      !Number.isFinite(raw.defaultUnlockCoverage) ||
+      raw.defaultUnlockCoverage <= 0 ||
+      raw.defaultUnlockCoverage > 1)
+  ) {
+    errors.push({
+      path: "defaultUnlockCoverage",
+      message: "'defaultUnlockCoverage' must be a finite number in (0, 1].",
     });
   }
 
@@ -313,6 +416,7 @@ export function validateCurriculum(input: unknown): ValidationResult {
 
   const stageIds = new Set<string>();
   const adj = new Map<string, string[]>();
+  let totalCards = 0;
 
   raw.stages.forEach((entry, idx) => {
     const basePath = `stages[${idx}]`;
@@ -322,11 +426,10 @@ export function validateCurriculum(input: unknown): ValidationResult {
     }
     const stage = entry as Record<string, unknown>;
     const id = stage.id;
-    if (typeof id !== "string" || !id.trim()) {
+    const hasValidId = typeof id === "string" && id.trim().length > 0;
+    if (!hasValidId) {
       errors.push({ path: `${basePath}.id`, message: "Stage 'id' must be a non-empty string." });
-      return;
-    }
-    if (stageIds.has(id)) {
+    } else if (stageIds.has(id)) {
       errors.push({ path: `${basePath}.id`, message: `Duplicate stage id '${id}'.` });
     } else {
       stageIds.add(id);
@@ -336,8 +439,16 @@ export function validateCurriculum(input: unknown): ValidationResult {
       errors.push({ path: `${basePath}.name`, message: "Stage 'name' must be a non-empty string." });
     }
 
+    if (stage.description !== undefined && typeof stage.description !== "string") {
+      errors.push({
+        path: `${basePath}.description`,
+        message: "Stage 'description' must be a string.",
+      });
+    }
+
     if (
       typeof stage.cardCount !== "number" ||
+      !Number.isFinite(stage.cardCount) ||
       !Number.isInteger(stage.cardCount) ||
       stage.cardCount <= 0
     ) {
@@ -345,15 +456,20 @@ export function validateCurriculum(input: unknown): ValidationResult {
         path: `${basePath}.cardCount`,
         message: "Stage 'cardCount' must be a positive integer.",
       });
+    } else {
+      totalCards += stage.cardCount;
     }
 
     if (
       stage.difficulty !== undefined &&
-      (typeof stage.difficulty !== "number" || stage.difficulty < 0.3 || stage.difficulty > 3.0)
+      (typeof stage.difficulty !== "number" ||
+        !Number.isFinite(stage.difficulty) ||
+        stage.difficulty < 0.3 ||
+        stage.difficulty > 3.0)
     ) {
       errors.push({
         path: `${basePath}.difficulty`,
-        message: "Stage 'difficulty' must be a number between 0.3 and 3.0.",
+        message: "Stage 'difficulty' must be a finite number between 0.3 and 3.0.",
       });
     }
 
@@ -375,12 +491,21 @@ export function validateCurriculum(input: unknown): ValidationResult {
             reqs.push(r);
           }
         });
-        adj.set(id, adj.has(id) ? [...adj.get(id)!, ...reqs] : reqs);
+        if (hasValidId) {
+          adj.set(id, adj.has(id) ? [...adj.get(id)!, ...reqs] : reqs);
+        }
       }
-    } else if (!adj.has(id)) {
+    } else if (hasValidId && !adj.has(id)) {
       adj.set(id, []);
     }
   });
+
+  if (totalCards > MAX_TOTAL_CARDS) {
+    errors.push({
+      path: "stages",
+      message: `Total card count (${totalCards}) exceeds maximum allowed (${MAX_TOTAL_CARDS}).`,
+    });
+  }
 
   // Verify prerequisite references exist
   for (const [id, reqs] of adj.entries()) {
@@ -399,21 +524,33 @@ export function validateCurriculum(input: unknown): ValidationResult {
     }
   }
 
-  // 3-color DFS cycle detection (0=unvisited, 1=visiting, 2=visited)
+  // Iterative 3-color DFS cycle detection (0=unvisited, 1=visiting, 2=visited)
+  // Skips self-cycles since they are explicitly reported above.
   const color = new Map<string, 0 | 1 | 2>();
-  const stack: string[] = [];
+  const pathStack: string[] = [];
   const reportedCycles = new Set<string>();
 
-  const dfs = (node: string): void => {
-    color.set(node, 1);
-    stack.push(node);
-    const neighbors = adj.get(node) ?? [];
-    for (const next of neighbors) {
-      if (!stageIds.has(next)) continue;
+  for (const start of stageIds) {
+    if ((color.get(start) ?? 0) !== 0) continue;
+    const frames: Array<{ node: string; nextIdx: number }> = [{ node: start, nextIdx: 0 }];
+    color.set(start, 1);
+    pathStack.push(start);
+
+    while (frames.length > 0) {
+      const frame = frames[frames.length - 1];
+      const neighbors = adj.get(frame.node) ?? [];
+      if (frame.nextIdx >= neighbors.length) {
+        frames.pop();
+        pathStack.pop();
+        color.set(frame.node, 2);
+        continue;
+      }
+      const next = neighbors[frame.nextIdx++];
+      if (next === frame.node || !stageIds.has(next)) continue;
       const state = color.get(next) ?? 0;
       if (state === 1) {
-        const cycleStart = stack.indexOf(next);
-        const cycle = [...stack.slice(cycleStart), next].join(" -> ");
+        const cycleStart = pathStack.indexOf(next);
+        const cycle = [...pathStack.slice(cycleStart), next].join(" -> ");
         if (!reportedCycles.has(cycle)) {
           reportedCycles.add(cycle);
           errors.push({
@@ -422,16 +559,10 @@ export function validateCurriculum(input: unknown): ValidationResult {
           });
         }
       } else if (state === 0) {
-        dfs(next);
+        color.set(next, 1);
+        pathStack.push(next);
+        frames.push({ node: next, nextIdx: 0 });
       }
-    }
-    stack.pop();
-    color.set(node, 2);
-  };
-
-  for (const id of stageIds) {
-    if ((color.get(id) ?? 0) === 0) {
-      dfs(id);
     }
   }
 

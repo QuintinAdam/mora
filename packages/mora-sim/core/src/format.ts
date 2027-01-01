@@ -34,7 +34,7 @@ export function formatTable(comparison: ComparisonResult): string {
 
   const cols = [
     { label: "Algorithm", width: 10, align: "left" as const },
-    { label: "Total Rev", width: 10, align: "right" as const },
+    { label: "Total Load", width: 10, align: "right" as const },
     { label: "Avg/Day", width: 8, align: "right" as const },
     { label: "Peak", width: 6, align: "right" as const },
     { label: "Avg R", width: 7, align: "right" as const },
@@ -50,13 +50,18 @@ export function formatTable(comparison: ComparisonResult): string {
     .map((c) => (c.align === "left" ? padRight(c.label, c.width) : padLeft(c.label, c.width)))
     .join(" | ");
 
+  if (algorithms.length === 0) {
+    return [...headerLines, header, divider, "(no algorithms selected)"].join("\n");
+  }
+
   const rows = algorithms.map((algo) => {
     const res = results[algo];
     if (!res) return "";
     const k = res.kpis;
+    const totalLoad = k.totalReviews + k.totalNewCards;
     const vals = [
       ALGO_LABELS[algo],
-      k.totalReviews.toLocaleString("en-US"),
+      totalLoad.toLocaleString("en-US"),
       k.avgDailyReviews.toFixed(1),
       String(k.peakDailyReviews),
       `${(k.avgRetention * 100).toFixed(1)}%`,
@@ -73,8 +78,9 @@ export function formatTable(comparison: ComparisonResult): string {
       .join(" | ");
   });
 
+  const primaryAlgo = algorithms[0];
   const unlockSummary =
-    results[algorithms[0]]?.unlockEvents.map((e) => `${e.stageId}@d${e.day}`).join(", ") ?? "";
+    results[primaryAlgo]?.unlockEvents.map((e) => `${e.stageId}@d${e.day}`).join(", ") ?? "";
 
   return [
     ...headerLines,
@@ -82,7 +88,8 @@ export function formatTable(comparison: ComparisonResult): string {
     divider,
     ...rows,
     "",
-    `Stage unlocks (${ALGO_LABELS[algorithms[0]]}): ${unlockSummary}`,
+    `Total Load = reviews + new cards | Avg/Day = Total Load / ${options.days}d`,
+    `Stage unlocks (${ALGO_LABELS[primaryAlgo]}): ${unlockSummary || "none"}`,
   ].join("\n");
 }
 
@@ -149,15 +156,23 @@ function escapeXml(str: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function buildSvgIdPrefix(comparison: ComparisonResult): string {
+  const slug = comparison.curriculum.id.replace(/[^a-zA-Z0-9_-]/g, "-") || "chart";
+  const algoTag = comparison.algorithms.length > 0 ? comparison.algorithms.join("-") : "none";
+  return `mora-sim-${slug}-${comparison.options.days}d-${comparison.options.seed}-${algoTag}`;
 }
 
 /**
  * Render a standalone brand-compliant Washi Light SVG chart of Daily Review Load.
  */
-export function formatSvg(comparison: ComparisonResult, width = 880, height = 380): string {
+export function formatSvg(comparison: ComparisonResult, width = 880, height = 396): string {
   const { curriculum, options, algorithms, results } = comparison;
-  const pad = { top: 58, right: 28, bottom: 48, left: 56 };
+  // Separate legend row below title prevents overlap with long curriculum names.
+  const pad = { top: 76, right: 28, bottom: 48, left: 56 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -187,9 +202,16 @@ export function formatSvg(comparison: ComparisonResult, width = 880, height = 38
     );
   }
 
-  const xTickCount = Math.min(6, options.days);
-  for (let i = 0; i <= xTickCount; i++) {
-    const day = Math.round(1 + ((options.days - 1) * i) / Math.max(xTickCount, 1));
+  const xTickDays = new Set<number>();
+  const xTickCount = Math.min(6, Math.max(options.days - 1, 1));
+  if (options.days <= 1) {
+    xTickDays.add(1);
+  } else {
+    for (let i = 0; i <= xTickCount; i++) {
+      xTickDays.add(Math.round(1 + ((options.days - 1) * i) / xTickCount));
+    }
+  }
+  for (const day of xTickDays) {
     const x = xScale(day);
     gridLines.push(
       `<text x="${x.toFixed(1)}" y="${pad.top + plotH + 22}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5C5852">D${day}</text>`,
@@ -197,11 +219,13 @@ export function formatSvg(comparison: ComparisonResult, width = 880, height = 38
   }
 
   const burnoutY = yScale(Math.min(options.burnoutThreshold, yMax));
+  const pillY = Math.max(pad.top + 2, burnoutY - 19);
   const burnoutBand =
     options.burnoutThreshold < yMax
       ? `<rect x="${pad.left}" y="${pad.top}" width="${plotW}" height="${Math.max(0, burnoutY - pad.top).toFixed(1)}" fill="#C83E2B" fill-opacity="0.09"/>` +
         `<line x1="${pad.left}" y1="${burnoutY.toFixed(1)}" x2="${pad.left + plotW}" y2="${burnoutY.toFixed(1)}" stroke="#C83E2B" stroke-width="1.25" stroke-dasharray="5 4"/>` +
-        `<text x="${pad.left + plotW - 6}" y="${(burnoutY - 6).toFixed(1)}" text-anchor="end" font-family="Inter, sans-serif" font-size="10.5" fill="#C83E2B">Burnout threshold (${options.burnoutThreshold})</text>`
+        `<rect x="${pad.left + plotW - 156}" y="${pillY.toFixed(1)}" width="150" height="16" rx="8" fill="#F7F4EE" fill-opacity="0.92" stroke="#C83E2B" stroke-opacity="0.35"/>` +
+        `<text x="${pad.left + plotW - 81}" y="${(pillY + 11.5).toFixed(1)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="500" fill="#C83E2B">Burnout threshold (${options.burnoutThreshold})</text>`
       : "";
 
   const seriesPaths = algorithms
@@ -221,20 +245,28 @@ export function formatSvg(comparison: ComparisonResult, width = 880, height = 38
   const legendItems = algorithms
     .map((algo, idx) => {
       const style = ALGO_COLORS[algo];
-      const x = width - pad.right - (algorithms.length - idx) * 92;
+      const x = pad.left + idx * 96;
       const dashAttr = style.dash ? ` stroke-dasharray="${style.dash}"` : "";
       return (
-        `<line x1="${x}" y1="26" x2="${x + 22}" y2="26" stroke="${style.stroke}" stroke-width="2.5"${dashAttr}/>` +
-        `<text x="${x + 28}" y="30" font-family="Inter, sans-serif" font-size="11.5" font-weight="500" fill="#1A1917">${ALGO_LABELS[algo]}</text>`
+        `<line x1="${x}" y1="53" x2="${x + 22}" y2="53" stroke="${style.stroke}" stroke-width="2.5"${dashAttr}/>` +
+        `<text x="${x + 28}" y="57" font-family="Inter, sans-serif" font-size="11.5" font-weight="500" fill="#1A1917">${ALGO_LABELS[algo]}</text>`
       );
     })
     .join("\n  ");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-labelledby="mora-sim-title mora-sim-desc">
-  <title id="mora-sim-title">${escapeXml(curriculum.name)} — Daily Review Load</title>
-  <desc id="mora-sim-desc">Simulated daily reviews over ${options.days} days comparing ${algorithms.map((a) => ALGO_LABELS[a]).join(", ")} at ${(options.targetRetention * 100).toFixed(0)}% target retention.</desc>
+  const displayTitle =
+    curriculum.name.length > 56 ? `${curriculum.name.slice(0, 55)}…` : curriculum.name;
+  const idPrefix = buildSvgIdPrefix(comparison);
+  const titleId = `${idPrefix}-title`;
+  const descId = `${idPrefix}-desc`;
+  const algoSummary =
+    algorithms.length > 0 ? algorithms.map((a) => ALGO_LABELS[a]).join(", ") : "no algorithms";
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-labelledby="${titleId} ${descId}">
+  <title id="${titleId}">${escapeXml(curriculum.name)} — Daily Review Load</title>
+  <desc id="${descId}">Simulated daily reviews over ${options.days} days comparing ${algoSummary} at ${(options.targetRetention * 100).toFixed(0)}% target retention.</desc>
   <rect width="${width}" height="${height}" rx="12" fill="#F7F4EE" stroke="#D8D0C2"/>
-  <text x="${pad.left}" y="30" font-family="Instrument Serif, Georgia, serif" font-size="22" fill="#1A1917">${escapeXml(curriculum.name)} · Daily Load</text>
+  <text x="${pad.left}" y="32" font-family="Instrument Serif, Georgia, serif" font-size="22" fill="#1A1917">${escapeXml(displayTitle)} · Daily Load</text>
   ${legendItems}
   ${gridLines.join("\n  ")}
   ${burnoutBand}

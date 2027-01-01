@@ -127,7 +127,10 @@ export interface DailyPoint {
   lapses: number;
   totalLoad: number;
   backlog: number;
+  /** End-of-day fleet retrievability averaged across all introduced cards. */
   retention: number;
+  /** Observed pass rate on due reviews completed this day (undefined if no due reviews). */
+  reviewRetention?: number;
   unlockedCards: number;
   introducedCards: number;
   masteredCards: number;
@@ -140,8 +143,14 @@ export interface SimulationKPIs {
   totalNewCards: number;
   avgDailyReviews: number;
   peakDailyReviews: number;
+  /** Weighted average end-of-day fleet retrievability (0 when totalCards === 0). */
   avgRetention: number;
+  /** Final day end-of-day fleet retrievability (0 when totalCards === 0). */
   finalRetention: number;
+  /** Overall pass rate across all completed due reviews (undefined if no due reviews). */
+  avgReviewRetention?: number;
+  /** Pass rate on the most recent day with due reviews (undefined if no due reviews). */
+  finalReviewRetention?: number;
   masteredCards: number;
   unlockedCards: number;
   totalCards: number;
@@ -186,7 +195,7 @@ export interface ComparisonResult {
     weights: number[];
     leitnerSchedule: number[];
   };
-  results: Record<AlgorithmName, SimulationResult> | Partial<Record<AlgorithmName, SimulationResult>>;
+  results: Partial<Record<AlgorithmName, SimulationResult>>;
   algorithms: AlgorithmName[];
 }
 

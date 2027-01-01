@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { formatCsv, formatJson, formatSvg, formatTable } from "../src/format.js";
 import { getPreset, listPresets, totalCardsInCurriculum } from "../src/presets.js";
-import { compareAlgorithms, mulberry32, runSimulation } from "../src/simulator.js";
+import { compareAlgorithms, mulberry32, resolveSimulationOptions, runSimulation } from "../src/simulator.js";
 import type { Curriculum } from "../src/types.js";
 import { validateCurriculum } from "../src/yaml.js";
 
@@ -123,5 +123,45 @@ describe("Simulation engine", () => {
     expect(svg).toContain("#B37419");
     expect(svg).toContain("#6B7280");
     expect(svg).toContain("</svg>");
+    expect(cmp.results.fsrs6?.kpis.avgReviewRetention).toBeGreaterThan(0);
+    expect(cmp.results.fsrs6?.kpis.avgReviewRetention).toBeLessThanOrEqual(1);
+  });
+
+  it("deep-freezes presets and validates simulation options strictly", () => {
+    const kana = getPreset("kana-spiral")!;
+    expect(Object.isFrozen(kana)).toBe(true);
+    expect(Object.isFrozen(kana.stages)).toBe(true);
+    expect(Object.isFrozen(kana.stages[0])).toBe(true);
+
+    expect(() => resolveSimulationOptions(kana, { days: Number.NaN })).toThrow(RangeError);
+    expect(() => resolveSimulationOptions(kana, { targetRetention: Number.POSITIVE_INFINITY })).toThrow(RangeError);
+    expect(() => resolveSimulationOptions(kana, { accuracy: 0.2 })).toThrow(RangeError);
+    expect(() => resolveSimulationOptions(kana, { seed: -1 })).toThrow(RangeError);
+    expect(() => resolveSimulationOptions(kana, { leitnerSchedule: [1, 0, 4] })).toThrow(RangeError);
+    expect(() => resolveSimulationOptions(kana, { leitnerSchedule: [1, Number.NaN] })).toThrow(RangeError);
+  });
+
+  it("handles zero-card curriculum, days=1, empty algorithms, and XML escaping", () => {
+    const empty: Curriculum = {
+      id: "empty-deck",
+      name: "Bob's Long Curriculum Title With Apostrophe & Special <Tag> For Layout Check",
+      description: "Empty",
+      stages: [],
+    };
+    const zeroRes = runSimulation(empty, "fsrs6", { days: 1, seed: 0 });
+    expect(zeroRes.kpis.totalCards).toBe(0);
+    expect(zeroRes.kpis.avgRetention).toBe(0);
+    expect(zeroRes.kpis.finalRetention).toBe(0);
+
+    const singleDay = compareAlgorithms(empty, ["fsrs6"], { days: 1, seed: 0 });
+    const singleSvg = formatSvg(singleDay);
+    expect(singleSvg.match(/>D1<\/text>/g)).toHaveLength(1);
+    expect(singleSvg).toContain("&#39;");
+    expect(singleSvg).toContain("&lt;Tag&gt;");
+    expect(singleSvg).not.toContain('id="mora-sim-title"');
+
+    const noAlgos = compareAlgorithms(empty, [], { days: 1 });
+    expect(formatTable(noAlgos)).toContain("no algorithms selected");
+    expect(formatSvg(noAlgos)).toContain("no algorithms");
   });
 });

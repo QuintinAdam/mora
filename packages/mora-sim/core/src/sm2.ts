@@ -19,11 +19,24 @@ export function createSm2Card(id?: string): Sm2Card {
   };
 }
 
+function assertRating(rating: number): asserts rating is Rating {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 4) {
+    throw new RangeError(`Rating must be an integer in 1..4, got ${String(rating)}.`);
+  }
+}
+
+function assertFiniteNumber(value: number, name: string): void {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new RangeError(`${name} must be a finite number, got ${String(value)}.`);
+  }
+}
+
 /**
  * Map 4-point FSRS/Anki rating (1..4) onto SM-2 quality grade q (0..5):
  * Again(1) -> 1, Hard(2) -> 3, Good(3) -> 4, Easy(4) -> 5.
  */
 export function ratingToSm2Quality(rating: Rating): number {
+  assertRating(rating);
   switch (rating) {
     case 1:
       return 1;
@@ -45,6 +58,17 @@ export function reviewSm2Card(
   nowDay: number,
   maxIntervalDays = 36500,
 ): Sm2ReviewResult {
+  assertRating(rating);
+  assertFiniteNumber(nowDay, "nowDay");
+  assertFiniteNumber(maxIntervalDays, "maxIntervalDays");
+  if (maxIntervalDays < 1) {
+    throw new RangeError(`maxIntervalDays must be >= 1, got ${maxIntervalDays}.`);
+  }
+  assertFiniteNumber(card.easeFactor, "card.easeFactor");
+  assertFiniteNumber(card.interval, "card.interval");
+  assertFiniteNumber(card.repetitions, "card.repetitions");
+  assertFiniteNumber(card.lapses, "card.lapses");
+
   const q = ratingToSm2Quality(rating);
 
   let repetitions = card.repetitions;

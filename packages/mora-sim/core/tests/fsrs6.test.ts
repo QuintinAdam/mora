@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FSRS6_WEIGHTS,
+  assertWeights,
   createFsrs6Card,
   forgettingCurve,
   fsrsDecay,
@@ -154,5 +155,48 @@ describe("FSRS-6 properties & custom weights", () => {
     const bad = [...DEFAULT_FSRS6_WEIGHTS];
     bad[5] = Number.NaN;
     expect(() => reviewCard(card, 3, 0, 0.9, bad)).toThrow(/index 5/);
+  });
+
+  it("rejects non-finite inputs, invalid ratings, and non-positive w[0..3]/w[20]", () => {
+    const card = createFsrs6Card("val-1");
+    expect(() => reviewCard(card, 0 as Rating, 0)).toThrow(RangeError);
+    expect(() => reviewCard(card, 5 as Rating, 0)).toThrow(RangeError);
+    expect(() => reviewCard(card, 2.5 as Rating, 0)).toThrow(RangeError);
+    expect(() => reviewCard(card, 3, Number.NaN)).toThrow(RangeError);
+    expect(() => reviewCard(card, 3, 0, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => forgettingCurve(Number.NaN, 10)).toThrow(RangeError);
+    expect(() => forgettingCurve(5, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => nextInterval(Number.NaN, 0.9)).toThrow(RangeError);
+    expect(() => nextInterval(10, 0.9, DEFAULT_FSRS6_WEIGHTS, 0)).toThrow(RangeError);
+
+    for (const idx of [0, 1, 2, 3, 20]) {
+      const zero = [...DEFAULT_FSRS6_WEIGHTS];
+      zero[idx] = 0;
+      expect(() => assertWeights(zero)).toThrow(RangeError);
+      const neg = [...DEFAULT_FSRS6_WEIGHTS];
+      neg[idx] = -0.5;
+      expect(() => assertWeights(neg)).toThrow(RangeError);
+    }
+
+    const badDecay = [...DEFAULT_FSRS6_WEIGHTS];
+    badDecay[20] = 0;
+    expect(() => forgettingCurve(5, 10, badDecay)).toThrow(RangeError);
+    expect(() => nextInterval(10, 0.9, badDecay)).toThrow(RangeError);
+  });
+
+  it("caps forgetStability at safeS even when custom w[17]*w[18] < 0", () => {
+    const custom = [...DEFAULT_FSRS6_WEIGHTS];
+    custom[11] = 50; // inflate longTerm well above s
+    custom[17] = -1;
+    custom[18] = 1; // w[17]*w[18] < 0 makes shortTerm = s / exp(-1) > s
+    expect(forgetStability(2, 20, 0.9, custom)).toBeLessThanOrEqual(20);
+  });
+
+  it("guards negative elapsedDays without rewinding lastReviewDay backwards", () => {
+    const initial = reviewCard(createFsrs6Card("neg-1"), 3, 10, 0.9).card;
+    const earlier = reviewCard(initial, 3, 5, 0.9);
+    expect(earlier.elapsedDays).toBe(0);
+    expect(earlier.card.lastReviewDay).toBe(10);
+    expect(earlier.card.dueDay).toBe(10 + earlier.interval);
   });
 });

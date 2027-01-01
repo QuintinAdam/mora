@@ -15,6 +15,18 @@ export const FSRS6_S_MAX = 36500;
 export const FSRS6_D_MIN = 1;
 export const FSRS6_D_MAX = 10;
 
+function assertRating(rating: number): asserts rating is Rating {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 4) {
+    throw new RangeError(`Rating must be an integer in 1..4, got ${String(rating)}.`);
+  }
+}
+
+function assertFiniteNumber(value: number, name: string): void {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new RangeError(`${name} must be a finite number, got ${String(value)}.`);
+  }
+}
+
 export function assertWeights(weights: readonly number[]): void {
   if (!Array.isArray(weights) || weights.length !== 21) {
     throw new Error(
@@ -27,13 +39,29 @@ export function assertWeights(weights: readonly number[]): void {
       throw new Error(`Invalid FSRS-6 weight at index ${i}: ${String(v)}.`);
     }
   }
+  for (let i = 0; i < 4; i++) {
+    if (weights[i] <= 0) {
+      throw new RangeError(`FSRS-6 initial stability weight w[${i}] must be > 0, got ${weights[i]}.`);
+    }
+  }
+  if (weights[20] <= 0) {
+    throw new RangeError(`FSRS-6 decay weight w[20] must be > 0, got ${weights[20]}.`);
+  }
+}
+
+function ensureWeights(weights: readonly number[]): void {
+  if (weights !== DEFAULT_FSRS6_WEIGHTS) {
+    assertWeights(weights);
+  }
 }
 
 export function clampDifficulty(d: number): number {
+  assertFiniteNumber(d, "difficulty");
   return Math.min(Math.max(d, FSRS6_D_MIN), FSRS6_D_MAX);
 }
 
 export function clampStability(s: number): number {
+  assertFiniteNumber(s, "stability");
   return Math.min(Math.max(s, FSRS6_S_MIN), FSRS6_S_MAX);
 }
 
@@ -41,6 +69,7 @@ export function clampStability(s: number): number {
  * Decay exponent derived from w[20]: decay = -w[20].
  */
 export function fsrsDecay(weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS): number {
+  ensureWeights(weights);
   return -weights[20];
 }
 
@@ -60,9 +89,12 @@ export function forgettingCurve(
   stability: number,
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
 ): number {
+  assertFiniteNumber(elapsedDays, "elapsedDays");
+  assertFiniteNumber(stability, "stability");
+  ensureWeights(weights);
   if (elapsedDays <= 0) return 1;
   const s = Math.max(stability, FSRS6_S_MIN);
-  const decay = fsrsDecay(weights);
+  const decay = -weights[20];
   const factor = Math.pow(0.9, 1 / decay) - 1;
   return Math.pow(1 + factor * (elapsedDays / s), decay);
 }
@@ -74,6 +106,8 @@ export function initialStability(
   rating: Rating,
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
 ): number {
+  assertRating(rating);
+  ensureWeights(weights);
   return clampStability(weights[rating - 1]);
 }
 
@@ -85,6 +119,8 @@ export function initialDifficulty(
   clamp = true,
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
 ): number {
+  assertRating(rating);
+  ensureWeights(weights);
   const raw = weights[4] - Math.exp(weights[5] * (rating - 1)) + 1;
   return clamp ? clampDifficulty(raw) : raw;
 }
@@ -97,6 +133,9 @@ export function nextDifficulty(
   rating: Rating,
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
 ): number {
+  assertFiniteNumber(d, "difficulty");
+  assertRating(rating);
+  ensureWeights(weights);
   const deltaD = -weights[6] * (rating - 3);
   const damped = d + (deltaD * (10 - d)) / 9;
   const initEasy = initialDifficulty(4, false, weights);
@@ -112,6 +151,9 @@ export function shortTermStability(
   rating: Rating,
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
 ): number {
+  assertFiniteNumber(s, "stability");
+  assertRating(rating);
+  ensureWeights(weights);
   const safeS = Math.max(s, FSRS6_S_MIN);
   let increase =
     Math.exp(weights[17] * (rating - 3 + weights[18])) *
@@ -123,7 +165,8 @@ export function shortTermStability(
 }
 
 /**
- * Post-lapse stability: min(longTerm, shortTerm) matching FSRS-6 specification.
+ * Post-lapse stability: min(longTerm, shortTerm, safeS) matching FSRS-6 specification
+ * and preventing custom weights with w[17]*w[18] < 0 from increasing stability on a lapse.
  */
 export function forgetStability(
   d: number,
@@ -131,6 +174,10 @@ export function forgetStability(
   r: number,
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
 ): number {
+  assertFiniteNumber(d, "difficulty");
+  assertFiniteNumber(s, "stability");
+  assertFiniteNumber(r, "retrievability");
+  ensureWeights(weights);
   const safeS = Math.max(s, FSRS6_S_MIN);
   const safeD = clampDifficulty(d);
   const longTerm =
@@ -139,7 +186,7 @@ export function forgetStability(
     (Math.pow(safeS + 1, weights[13]) - 1) *
     Math.exp(weights[14] * (1 - r));
   const shortTerm = safeS / Math.exp(weights[17] * weights[18]);
-  return clampStability(Math.min(longTerm, shortTerm));
+  return clampStability(Math.min(longTerm, shortTerm, safeS));
 }
 
 /**
@@ -152,6 +199,11 @@ export function recallStability(
   rating: Rating,
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
 ): number {
+  assertFiniteNumber(d, "difficulty");
+  assertFiniteNumber(s, "stability");
+  assertFiniteNumber(r, "retrievability");
+  assertRating(rating);
+  ensureWeights(weights);
   const safeS = Math.max(s, FSRS6_S_MIN);
   const safeD = clampDifficulty(d);
   const hardPenalty = rating === 2 ? weights[15] : 1;
@@ -174,6 +226,8 @@ export function rawNextInterval(
   desiredRetention: number,
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
 ): number {
+  assertFiniteNumber(stability, "stability");
+  assertFiniteNumber(desiredRetention, "desiredRetention");
   const decay = fsrsDecay(weights);
   const factor = Math.pow(0.9, 1 / decay) - 1;
   const r = Math.min(Math.max(desiredRetention, 0.01), 0.9999);
@@ -189,6 +243,10 @@ export function nextInterval(
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
   maxIntervalDays = FSRS6_S_MAX,
 ): number {
+  assertFiniteNumber(maxIntervalDays, "maxIntervalDays");
+  if (maxIntervalDays < 1) {
+    throw new RangeError(`maxIntervalDays must be >= 1, got ${maxIntervalDays}.`);
+  }
   const raw = rawNextInterval(stability, desiredRetention, weights);
   return Math.min(Math.max(Math.round(raw), 1), maxIntervalDays);
 }
@@ -220,6 +278,13 @@ export function reviewCard(
   weights: readonly number[] = DEFAULT_FSRS6_WEIGHTS,
   maxIntervalDays = FSRS6_S_MAX,
 ): Fsrs6ReviewResult {
+  assertRating(rating);
+  assertFiniteNumber(nowDay, "nowDay");
+  assertFiniteNumber(desiredRetention, "desiredRetention");
+  assertFiniteNumber(maxIntervalDays, "maxIntervalDays");
+  if (maxIntervalDays < 1) {
+    throw new RangeError(`maxIntervalDays must be >= 1, got ${maxIntervalDays}.`);
+  }
   assertWeights(weights);
 
   let nextS: number;
@@ -227,6 +292,7 @@ export function reviewCard(
   let elapsedDays: number;
   let retrievability: number;
   let lapses = card.lapses;
+  let effectiveReviewDay = nowDay;
 
   if (
     card.reps === 0 ||
@@ -240,7 +306,12 @@ export function reviewCard(
     nextD = initialDifficulty(rating, true, weights);
     if (rating === 1) lapses += 1;
   } else {
+    assertFiniteNumber(card.stability, "card.stability");
+    assertFiniteNumber(card.difficulty, "card.difficulty");
+    assertFiniteNumber(card.lastReviewDay, "card.lastReviewDay");
+    // Clamp negative elapsed days to 0 (same-day path) without rewinding lastReviewDay.
     elapsedDays = Math.max(0, nowDay - card.lastReviewDay);
+    effectiveReviewDay = Math.max(nowDay, card.lastReviewDay);
     retrievability = forgettingCurve(elapsedDays, card.stability, weights);
     nextD = nextDifficulty(card.difficulty, rating, weights);
 
@@ -269,8 +340,8 @@ export function reviewCard(
     difficulty: nextD,
     reps: card.reps + 1,
     lapses,
-    lastReviewDay: nowDay,
-    dueDay: nowDay + interval,
+    lastReviewDay: effectiveReviewDay,
+    dueDay: effectiveReviewDay + interval,
     lastInterval: interval,
   };
 

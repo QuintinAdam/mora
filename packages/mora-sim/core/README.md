@@ -2,9 +2,18 @@
 
 Deterministic spaced-repetition curriculum workload simulator and CLI comparing **FSRS-6** (21-parameter), **SM-2**, and **Leitner** schedulers with prerequisite DAG unlock gating.
 
-Part of the [Mora Suite](https://github.com/QuintinAdam/mora) (MIT license, zero runtime dependencies). Verified against **31** reference vectors in `spec/fsrs6_vectors.json` (`max|ΔS| = 4.974e-14` vs `open-spaced-repetition/py-fsrs` 6.x).
+Part of the [Mora Suite](https://github.com/QuintinAdam/mora) (MIT license, zero runtime dependencies). Verified against **31** reference vectors in `spec/fsrs6_vectors.json` (`max|ΔS| = 4.974e-14` vs unrounded `open-spaced-repetition/py-fsrs` 6.x; `max|ΔS| = 3.891e-9` against the 8-decimal-rounded values stored in `spec/fsrs6_vectors.json`).
 
 ## Install
+
+> **Pre-publish notice:** `@mora-jp/sim` is not yet published to npm. Install from the local workspace / repository while pre-release:
+>
+> ```bash
+> git clone https://github.com/QuintinAdam/mora.git
+> cd mora/packages/mora-sim/core && pnpm install --frozen-lockfile && pnpm build
+> ```
+
+Once published:
 
 ```bash
 npm install @mora-jp/sim
@@ -58,6 +67,12 @@ console.log(next.interval, next.card.stability);
 - `core-2k-jp` — Core 2,000 Japanese vocabulary frequency ramp
 - `kanji-dag` — Radicals → Basic Kanji → Compounds prerequisite DAG
 - `medical-cert` — Generic high-volume medical/certification exam template
+
+## Simulation Notes
+
+- **Deterministic zero-fuzz scheduling:** All intervals are rounded deterministically without Anki-style fuzz, and per-card/per-review PRNG streams derived from `seed` ensure FSRS-6, SM-2, and Leitner face paired common random numbers across identical curricula.
+- **Leitner 5-box vs mastery threshold:** The default 5-box Leitner schedule `[1, 2, 4, 8, 16]` caps intervals at 16 days, which is below the default 21-day `masteredIntervalDays` threshold. Use `SEVEN_BOX_LEITNER_SCHEDULE` (`[1, 2, 4, 8, 16, 32, 64]`) or lower `masteredIntervalDays` when comparing Leitner mastery counts directly.
+- **Retention metrics:** `avgRetention` / `finalRetention` measure end-of-day **fleet retrievability** across all introduced cards. Optional `avgReviewRetention` / `finalReviewRetention` (and `daily[].reviewRetention`) record observed pass rates on due reviews.
 
 ## Development & Tests
 

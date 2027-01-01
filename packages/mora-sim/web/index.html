@@ -8,6 +8,35 @@
       name="description"
       content="Mora Sim — Interactive zero-backend FSRS-6, SM-2, and Leitner spaced-repetition curriculum workload simulator and Mora Suite Hub."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://quintinadam.github.io/mora/" />
+    <meta property="og:title" content="Mora Sim — Spaced-Repetition Workload Playground &amp; Suite Hub" />
+    <meta
+      property="og:description"
+      content="Interactive zero-backend FSRS-6, SM-2, and Leitner spaced-repetition curriculum workload simulator powered by @mora-jp/sim and @mora-jp/kana."
+    />
+    <meta property="og:image" content="https://quintinadam.github.io/mora/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Mora Sim — Spaced-Repetition Workload Playground &amp; Suite Hub" />
+    <meta
+      name="twitter:description"
+      content="Interactive zero-backend FSRS-6, SM-2, and Leitner curriculum workload simulator and Mora Suite Hub."
+    />
+    <meta name="twitter:image" content="https://quintinadam.github.io/mora/og-card.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("mora-sim-theme");
+          var theme =
+            saved === "dark" || saved === "light"
+              ? saved
+              : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+          document.documentElement.dataset.theme = theme;
+        } catch (_e) {}
+      })();
+    </script>
     <title>Mora Sim — Spaced-Repetition Workload Playground &amp; Suite Hub</title>
     <link
       rel="icon"
@@ -22,6 +51,12 @@
     />
   </head>
   <body>
+      <noscript>
+      <div style="padding:24px;font-family:Inter,system-ui,sans-serif;max-width:640px;margin:40px auto">
+        <h1>Mora Sim</h1>
+        <p>JavaScript is required to run the interactive FSRS-6 / SM-2 / Leitner workload simulator and diff preview.</p>
+      </div>
+    </noscript>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
