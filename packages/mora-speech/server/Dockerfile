@@ -15,7 +15,7 @@ COPY src ./src
 RUN uv venv /opt/venv \
     && uv pip install --python /opt/venv/bin/python ".[sudachi]"
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
