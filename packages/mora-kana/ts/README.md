@@ -2,7 +2,9 @@
 
 Zero-dependency TypeScript/JavaScript package (ESM + CJS + `.d.ts`) for Japanese mora segmentation, Modified Hepburn romaji, learner kana diffing, and deterministic confusable distractors.
 
-Part of the [Mora Suite](https://github.com/QuintinAdam/mora) and verified against **308** shared vectors in `spec/kana_cases.yaml`.
+Part of the [Mora Suite](https://github.com/QuintinAdam/mora) and verified against **326** shared vectors in `spec/kana_cases.yaml`.
+
+> **Pre-publish note:** This package (`0.1.0`) is not yet published to npm; build and link locally (`pnpm build`) until the initial release.
 
 ## Installation
 
@@ -30,6 +32,8 @@ import {
   chunks,
   analyze,
   diff,
+  DiffResult,
+  escapeHtml,
   confusables,
   distractors,
 } from "@mora-jp/kana";
@@ -49,19 +53,23 @@ features("がっこう"); // { sokuon: true, yoon: false, long: true, dakuten: t
 chunks("がっこう", 2); // ["がっ", "こう"]
 analyze("がっこう"); // immutable KanaAnalysis object
 
-// Weighted Needleman-Wunsch learner diff
-const result = diff("がっこう", "かこう", {
+// Weighted Needleman-Wunsch learner diff (returns an immutable DiffResult)
+const result: DiffResult = diff("がっこう", "かこう", {
   particles: [],
   allowLongVowelVariants: true,
 });
 result.match;         // false
-result.moraErrorRate; // 0.5
+result.moraErrorRate; // 0.3875
 result.countsByKind;  // { voicing: 1, sokuon_dropped: 1 }
 result.toJSON();      // plain object
-result.toHtml();      // accessible <span class="mora-diff-op ..."> HTML
+result.toHtml();      // accessible <span class="mora-diff">...</span> HTML
 
-// Confusables & deterministic distractors
+// HTML escaping helper used by DiffResult#toHtml
+escapeHtml("<script>"); // "&lt;script&gt;"
+
+// Confusables (kinds: "visual" | "voicing" | "handakuten" | "bp" | "phonetic" | "all") & deterministic distractors
 confusables("シ", "visual");
+confusables("ば", "bp"); // ["ぱ"]
 distractors("はし", { count: 3, seed: 42 });
 ```
 
@@ -76,4 +84,4 @@ pnpm build
 
 ## License
 
-MIT — see the repository `LICENSE` file.
+MIT — see [`LICENSE`](./LICENSE).

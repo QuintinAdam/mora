@@ -60,7 +60,6 @@ export interface DiffJSON {
   countsByKind: Record<string, number>;
 }
 
-const EPS = 1e-9;
 const VOWEL_KANA = new Set(["あ", "い", "う", "え", "お"]);
 
 export function escapeHtml(str: string): string {
@@ -129,96 +128,87 @@ export class DiffResult {
   }
 }
 
-function isLengthenerAt(units: string[], idx: number): boolean {
-  if (idx < 0 || idx >= units.length) return false;
-  const h = toHiragana(units[idx]!);
+function isLengthenerAt(
+  normUnits: string[],
+  vowels: Array<string | null>,
+  idx: number,
+): boolean {
+  if (idx < 0 || idx >= normUnits.length) return false;
+  const h = normUnits[idx]!;
   if (h === CHOUON) return true;
   if (idx === 0) return false;
-  const prevV = vowelOf(units[idx - 1]!);
+  const prevV = vowels[idx - 1];
   if (!prevV) return false;
-  return LONG_VOWEL_FOLLOWERS[prevV].includes(h);
+  return LONG_VOWEL_FOLLOWERS[prevV as keyof typeof LONG_VOWEL_FOLLOWERS].includes(h);
 }
 
 function isLongVowelVariantPair(
-  expUnits: string[],
-  i: number,
-  actUnits: string[],
-  j: number,
+  he: string,
+  ha: string,
+  prevEV: string | null,
+  prevAV: string | null,
 ): boolean {
-  const he = toHiragana(expUnits[i]!);
-  const ha = toHiragana(actUnits[j]!);
   if (he === ha) return false;
-
-  const prevEV = i > 0 ? vowelOf(expUnits[i - 1]!) : null;
-  if (prevEV) {
-    const followers = LONG_VOWEL_FOLLOWERS[prevEV];
-    if (followers.includes(he) && followers.includes(ha)) return true;
-  }
-
-  const prevAV = j > 0 ? vowelOf(actUnits[j - 1]!) : null;
-  if (prevAV) {
-    const followers = LONG_VOWEL_FOLLOWERS[prevAV];
-    if (followers.includes(he) && followers.includes(ha)) return true;
-  }
-
-  return false;
+  if (prevEV === null || prevEV !== prevAV) return false;
+  const followers = LONG_VOWEL_FOLLOWERS[prevEV as keyof typeof LONG_VOWEL_FOLLOWERS];
+  return followers.includes(he) && followers.includes(ha);
 }
 
 type SubClassification = [number, DiffOpType, DiffMistakeKind | null];
 
 function classifySub(
-  expUnits: string[],
+  origE: string,
+  origA: string,
+  normE: string,
+  normA: string,
+  prevEV: string | null,
+  prevAV: string | null,
+  ce: string | null,
+  ca: string | null,
+  ve: string | null,
+  va: string | null,
   i: number,
-  actUnits: string[],
-  j: number,
   particleSet: Set<number>,
   allowLongVowelVariants: boolean,
 ): SubClassification {
-  const origE = expUnits[i]!;
-  const origA = actUnits[j]!;
-  const normE = toHiragana(origE);
-  const normA = toHiragana(origA);
-
-  if (normE === normA) return [0.0, "match", null];
+  if (normE === normA) return [0, "match", null];
 
   if (particleSet.has(i)) {
     const allowed = PARTICLE_READINGS[normE];
-    if (allowed && normA === allowed) return [0.0, "match", null];
-    return [1.0, "substitute", "particle_misread"];
+    if (allowed && normA === allowed) return [0, "match", null];
+    return [100, "substitute", "particle_misread"];
   }
 
-  if (isLongVowelVariantPair(expUnits, i, actUnits, j)) {
+  if (isLongVowelVariantPair(normE, normA, prevEV, prevAV)) {
     return allowLongVowelVariants
-      ? [0.0, "match", null]
-      : [0.55, "substitute", "vowel_length_confused"];
+      ? [0, "match", null]
+      : [55, "substitute", "vowel_length_confused"];
   }
 
   if (
     (normE === CHOUON && VOWEL_KANA.has(normA)) ||
     (normA === CHOUON && VOWEL_KANA.has(normE))
   ) {
-    return [0.55, "substitute", "vowel_length_confused"];
+    return [55, "substitute", "vowel_length_confused"];
   }
 
-  if (voicingPairUnit(normE) === normA) return [0.55, "substitute", "voicing"];
-  if (handakutenPairUnit(normE) === normA) return [0.55, "substitute", "handakuten"];
-  if (bpPairUnit(normE) === normA) return [0.55, "substitute", "bp_confusion"];
+  if (voicingPairUnit(normE) === normA) return [55, "substitute", "voicing"];
+  if (handakutenPairUnit(normE) === normA) return [55, "substitute", "handakuten"];
+  if (bpPairUnit(normE) === normA) return [55, "substitute", "bp_confusion"];
 
-  if (isVisualConfusable(origE, origA)) return [0.75, "substitute", "visual_confusable"];
+  if (isVisualConfusable(origE, origA)) return [75, "substitute", "visual_confusable"];
 
-  const ce = consonantOf(normE);
-  const ca = consonantOf(normA);
-  const ve = vowelOf(normE);
-  const va = vowelOf(normA);
   if ((ce !== null && ce !== "" && ce === ca) || (ve !== null && ve === va)) {
-    return [0.75, "substitute", "substitution"];
+    return [75, "substitute", "substitution"];
   }
 
-  return [1.0, "substitute", "substitution"];
+  return [100, "substitute", "substitution"];
 }
 
 function classifyMissing(
   expUnits: string[],
+  expNorm: string[],
+  expVowels: Array<string | null>,
   i: number,
   particleSet: Set<number>,
 ): DiffMistakeKind {
@@ -226,15 +216,20 @@ function classifyMissing(
   const u = expUnits[i]!;
   if (SOKUON.has(u)) return "sokuon_dropped";
   if (HATSUON.has(u)) return "hatsuon_dropped";
-  if (isLengthenerAt(expUnits, i)) return "vowel_length_shortened";
+  if (isLengthenerAt(expNorm, expVowels, i)) return "vowel_length_shortened";
   return "mora_dropped";
 }
 
-function classifyExtra(actUnits: string[], j: number): DiffMistakeKind {
+function classifyExtra(
+  actUnits: string[],
+  actNorm: string[],
+  actVowels: Array<string | null>,
+  j: number,
+): DiffMistakeKind {
   const u = actUnits[j]!;
   if (SOKUON.has(u)) return "sokuon_added";
   if (HATSUON.has(u)) return "hatsuon_added";
-  if (isLengthenerAt(actUnits, j)) return "vowel_length_added";
+  if (isLengthenerAt(actNorm, actVowels, j)) return "vowel_length_added";
   return "mora_added";
 }
 
@@ -245,6 +240,12 @@ export function computeDiff(
 ): DiffResult {
   const expUnits = segmentUnits(expected);
   const actUnits = segmentUnits(actual);
+  const expNorm = expUnits.map(toHiragana);
+  const actNorm = actUnits.map(toHiragana);
+  const expVowels = expNorm.map(vowelOf);
+  const actVowels = actNorm.map(vowelOf);
+  const expConsonants = expNorm.map(consonantOf);
+  const actConsonants = actNorm.map(consonantOf);
   const particleSet = new Set(options.particles ?? []);
   const allowLongVowelVariants = options.allowLongVowelVariants ?? true;
 
@@ -252,27 +253,43 @@ export function computeDiff(
   const m = actUnits.length;
 
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
-  for (let i = 1; i <= n; i += 1) dp[i]![0] = i;
-  for (let j = 1; j <= m; j += 1) dp[0]![j] = j;
+  for (let i = 1; i <= n; i += 1) dp[i]![0] = i * 100;
+  for (let j = 1; j <= m; j += 1) dp[0]![j] = j * 100;
 
   const subCache: SubClassification[][] = Array.from({ length: n }, () =>
     new Array<SubClassification>(m),
   );
 
   for (let i = 1; i <= n; i += 1) {
+    const ei = i - 1;
+    const origE = expUnits[ei]!;
+    const normE = expNorm[ei]!;
+    const prevEV = ei > 0 ? expVowels[ei - 1]! : null;
+    const ce = expConsonants[ei]!;
+    const ve = expVowels[ei]!;
+
     for (let j = 1; j <= m; j += 1) {
+      const aj = j - 1;
+      const prevAV = aj > 0 ? actVowels[aj - 1]! : null;
       const subInfo = classifySub(
-        expUnits,
-        i - 1,
-        actUnits,
-        j - 1,
+        origE,
+        actUnits[aj]!,
+        normE,
+        actNorm[aj]!,
+        prevEV,
+        prevAV,
+        ce,
+        actConsonants[aj]!,
+        ve,
+        actVowels[aj]!,
+        ei,
         particleSet,
         allowLongVowelVariants,
       );
-      subCache[i - 1]![j - 1] = subInfo;
-      const diag = dp[i - 1]![j - 1]! + subInfo[0];
-      const up = dp[i - 1]![j]! + 1.0;
-      const left = dp[i]![j - 1]! + 1.0;
+      subCache[ei]![aj] = subInfo;
+      const diag = dp[ei]![aj]! + subInfo[0];
+      const up = dp[ei]![j]! + 100;
+      const left = dp[i]![aj]! + 100;
       dp[i]![j] = Math.min(diag, up, left);
     }
   }
@@ -282,17 +299,17 @@ export function computeDiff(
   let j = m;
   while (i > 0 || j > 0) {
     if (i > 0 && j > 0) {
-      const [cost, op, kind] = subCache[i - 1]![j - 1]!;
-      const diag = dp[i - 1]![j - 1]! + cost;
-      const up = dp[i - 1]![j]! + 1.0;
-      const left = dp[i]![j - 1]! + 1.0;
-      if (diag <= up + EPS && diag <= left + EPS) {
+      const [costCents, op, kind] = subCache[i - 1]![j - 1]!;
+      const diag = dp[i - 1]![j - 1]! + costCents;
+      const up = dp[i - 1]![j]! + 100;
+      const left = dp[i]![j - 1]! + 100;
+      if (diag <= up && diag <= left) {
         ops.push({
           op,
           expected: expUnits[i - 1]!,
           actual: actUnits[j - 1]!,
           kind,
-          cost,
+          cost: costCents / 100,
           expectedIndex: i - 1,
           actualIndex: j - 1,
         });
@@ -302,12 +319,12 @@ export function computeDiff(
       }
     }
 
-    if (i > 0 && (j === 0 || dp[i - 1]![j]! + 1.0 <= dp[i]![j - 1]! + 1.0 + EPS)) {
+    if (i > 0 && (j === 0 || dp[i - 1]![j]! + 100 <= dp[i]![j - 1]! + 100)) {
       ops.push({
         op: "missing",
         expected: expUnits[i - 1]!,
         actual: null,
-        kind: classifyMissing(expUnits, i - 1, particleSet),
+        kind: classifyMissing(expUnits, expNorm, expVowels, i - 1, particleSet),
         cost: 1.0,
         expectedIndex: i - 1,
         actualIndex: null,
@@ -318,7 +335,7 @@ export function computeDiff(
         op: "extra",
         expected: null,
         actual: actUnits[j - 1]!,
-        kind: classifyExtra(actUnits, j - 1),
+        kind: classifyExtra(actUnits, actNorm, actVowels, j - 1),
         cost: 1.0,
         expectedIndex: null,
         actualIndex: j - 1,
@@ -335,13 +352,13 @@ export function computeDiff(
     counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
   }
 
-  const totalCost = dp[n]![m]!;
+  const costCents = dp[n]![m]!;
   const moraErrorRate =
     n === 0
       ? m === 0
         ? 0.0
         : m
-      : Math.round((totalCost / n) * 10000) / 10000;
+      : Math.floor((costCents * 200 + n) / (2 * n)) / 10000;
 
   return new DiffResult({
     expected,

@@ -43,8 +43,8 @@ module Mora
           out[v] = k
           hk = k.ord + KATA_OFFSET
           hv = v.ord + KATA_OFFSET
-          kk = hk.chr(Encoding::UTF_8)
-          kv = hv.chr(Encoding::UTF_8)
+          kk = hk.chr(Encoding::UTF_8).freeze
+          kv = hv.chr(Encoding::UTF_8).freeze
           out[kk] = kv
           out[kv] = kk
         end
@@ -55,15 +55,15 @@ module Mora
       HANDAKUTEN_PAIRS = bidirectional(HANDAKUTEN_BASE_HIRA)
       BP_PAIRS         = bidirectional(BP_BASE_HIRA)
 
-      DAKUTEN_CHARS    = DAKUTEN_BASE_HIRA.values.flat_map { |c| [c, (c.ord + KATA_OFFSET).chr(Encoding::UTF_8)] }.freeze
-      HANDAKUTEN_CHARS = HANDAKUTEN_BASE_HIRA.values.flat_map { |c| [c, (c.ord + KATA_OFFSET).chr(Encoding::UTF_8)] }.freeze
+      DAKUTEN_CHARS    = DAKUTEN_BASE_HIRA.values.flat_map { |c| [c, (c.ord + KATA_OFFSET).chr(Encoding::UTF_8).freeze] }.freeze
+      HANDAKUTEN_CHARS = HANDAKUTEN_BASE_HIRA.values.flat_map { |c| [c, (c.ord + KATA_OFFSET).chr(Encoding::UTF_8).freeze] }.freeze
 
       VOWEL_ROWS = {
-        "あ" => %w[あ か が さ ざ た だ な は ば ぱ ま や ら わ ぁ ゃ ゎ ゕ],
-        "い" => %w[い き ぎ し じ ち ぢ に ひ び ぴ み り ゐ ぃ],
-        "う" => %w[う く ぐ す ず つ づ ぬ ふ ぶ ぷ む ゆ る ゔ ぅ ゅ],
-        "え" => %w[え け げ せ ぜ て で ね へ べ ぺ め れ ゑ ぇ ゖ],
-        "お" => %w[お こ ご そ ぞ と ど の ほ ぼ ぽ も よ ろ を ぉ ょ]
+        "あ" => %w[あ か が さ ざ た だ な は ば ぱ ま や ら わ ぁ ゃ ゎ ゕ].freeze,
+        "い" => %w[い き ぎ し じ ち ぢ に ひ び ぴ み り ゐ ぃ].freeze,
+        "う" => %w[う く ぐ す ず つ づ ぬ ふ ぶ ぷ む ゆ る ゔ ぅ ゅ].freeze,
+        "え" => %w[え け げ せ ぜ て で ね へ べ ぺ め れ ゑ ぇ ゖ].freeze,
+        "お" => %w[お こ ご そ ぞ と ど の ほ ぼ ぽ も よ ろ を ぉ ょ].freeze
       }.freeze
 
       VOWEL_BY_CHAR = VOWEL_ROWS.each_with_object({}) do |(vowel, chars), acc|
@@ -87,7 +87,8 @@ module Mora
         "や" => "y", "ゆ" => "y", "よ" => "y",
         "ら" => "r", "り" => "r", "る" => "r", "れ" => "r", "ろ" => "r",
         "わ" => "w", "ゐ" => "", "ゑ" => "", "を" => "",
-        "ゔ" => "v"
+        "ゔ" => "v",
+        "ゕ" => "k", "ゖ" => "k"
       }.freeze
 
       # Allowed particle readings in hiragana
@@ -99,11 +100,11 @@ module Mora
 
       # Extra lengthening vowels allowed for a given preceding vowel
       LONG_VOWEL_FOLLOWERS = {
-        "あ" => %w[あ ー],
-        "い" => %w[い ー],
-        "う" => %w[う ー],
-        "え" => %w[え い ー],
-        "お" => %w[お う ー]
+        "あ" => %w[あ ー].freeze,
+        "い" => %w[い ー].freeze,
+        "う" => %w[う ー].freeze,
+        "え" => %w[え い ー].freeze,
+        "お" => %w[お う ー].freeze
       }.freeze
 
       # Visual confusable pairs (symmetric lookup built below)
@@ -128,7 +129,7 @@ module Mora
         %w[に た],
         %w[み よ],
         %w[や せ]
-      ].freeze
+      ].map(&:freeze).freeze
 
       VISUAL_GROUPS_KATA = [
         %w[シ ツ],
@@ -156,7 +157,7 @@ module Mora
         %w[ナ メ],
         %w[サ セ],
         %w[オ ホ]
-      ].freeze
+      ].map(&:freeze).freeze
 
       def self.build_symmetric_list_map(groups)
         map = Hash.new { |h, k| h[k] = [] }
@@ -189,10 +190,10 @@ module Mora
         %w[し ち],
         %w[え い],
         %w[お う]
-      ].freeze
+      ].map(&:freeze).freeze
 
       PHONETIC_EXTRA_KATA = PHONETIC_EXTRA_HIRA.map do |group|
-        group.map { |u| u.chars.map { |c| (c.ord + KATA_OFFSET).chr(Encoding::UTF_8) }.join }
+        group.map { |u| u.chars.map { |c| (c.ord + KATA_OFFSET).chr(Encoding::UTF_8) }.join.freeze }.freeze
       end.freeze
 
       PHONETIC_EXTRA_MAP_HIRA = build_symmetric_list_map(PHONETIC_EXTRA_HIRA)
@@ -200,11 +201,11 @@ module Mora
 
       # Fallback kana pools for distractor generation when word has few confusables
       FALLBACK_HIRA = %w[あ い う え お か き く け こ さ し す せ そ た ち つ て と な に ぬ ね の は ひ ふ へ ほ ま み む め も].freeze
-      FALLBACK_KATA = FALLBACK_HIRA.map { |c| (c.ord + KATA_OFFSET).chr(Encoding::UTF_8) }.freeze
+      FALLBACK_KATA = FALLBACK_HIRA.map { |c| (c.ord + KATA_OFFSET).chr(Encoding::UTF_8).freeze }.freeze
 
       # Consonant rows eligible for inserting sokuon before them in distractors
       SOKUON_FOLLOW_HIRA = %w[か き く け こ さ し す せ そ た ち つ て と ぱ ぴ ぷ ぺ ぽ].freeze
-      SOKUON_FOLLOW_KATA = SOKUON_FOLLOW_HIRA.map { |c| (c.ord + KATA_OFFSET).chr(Encoding::UTF_8) }.freeze
+      SOKUON_FOLLOW_KATA = SOKUON_FOLLOW_HIRA.map { |c| (c.ord + KATA_OFFSET).chr(Encoding::UTF_8).freeze }.freeze
 
       # POS pattern markers for morpheme-aware long-vowel detection
       GODAN_U_POS_PATTERNS = %w[v5u 五段-ワア行 五段・ワア行 五段・ワ行].freeze
@@ -329,10 +330,6 @@ module Mora
 
         return true if VISUAL_MAP_KATA.key?(a) && VISUAL_MAP_KATA[a].include?(b)
         return true if VISUAL_MAP_HIRA.key?(a) && VISUAL_MAP_HIRA[a].include?(b)
-
-        ha = to_hiragana(a)
-        hb = to_hiragana(b)
-        return true if VISUAL_MAP_HIRA.key?(ha) && VISUAL_MAP_HIRA[ha].include?(hb)
 
         false
       end

@@ -24,7 +24,8 @@ module Mora
         "わ" => "wa", "ゐ" => "i", "ゑ" => "e", "を" => "o",
         "ゔ" => "vu",
         "ぁ" => "a", "ぃ" => "i", "ぅ" => "u", "ぇ" => "e", "ぉ" => "o",
-        "ゃ" => "ya", "ゅ" => "yu", "ょ" => "yo", "ゎ" => "wa"
+        "ゃ" => "ya", "ゅ" => "yu", "ょ" => "yo", "ゎ" => "wa",
+        "ゕ" => "ka", "ゖ" => "ke"
       }.freeze
 
       DIGRAPHS = {
@@ -67,6 +68,10 @@ module Mora
       MACRON_CHARS = MACRONS.values.freeze
 
       def self.transliterate(text, long_vowels: :kana)
+        unless long_vowels.is_a?(Symbol) || long_vowels.is_a?(String)
+          raise ArgumentError, "long_vowels must be :kana or :macron (got #{long_vowels.inspect})"
+        end
+
         mode = long_vowels.to_sym
         raise ArgumentError, "long_vowels must be :kana or :macron (got #{long_vowels.inspect})" unless %i[kana macron].include?(mode)
 

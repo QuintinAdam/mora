@@ -8,7 +8,7 @@ Zero-dependency Japanese kana segmentation, script conversion, Modified Hepburn 
 
 - **Ruby gem:** [`mora-kana`](./ruby/README.md) (`Mora::Kana`, Ruby `>= 3.2`)
 - **TypeScript / JS:** [`@mora-jp/kana`](./ts/README.md) (ESM + CJS + `.d.ts`, Node `>= 20`)
-- **Parity specification:** [`spec/kana_cases.yaml`](../../spec/kana_cases.yaml) — **308** shared vectors executed by both Minitest and Vitest.
+- **Parity specification:** [`spec/kana_cases.yaml`](../../spec/kana_cases.yaml) — **326** shared vectors executed by both Minitest and Vitest.
 
 ## Key Capabilities
 

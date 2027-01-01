@@ -174,6 +174,7 @@ romaji:
   - { input: "っジェ", mode: "kana", expected: "jje" }
   - { input: "っっっ", mode: "kana", expected: "" }
   - { input: "ーーー", mode: "macron", expected: "---" }
+  - { input: "ゕゖヵヶ", mode: "kana", expected: "kakekake" }
 
 dakuten_pair:
   - { input: "か", expected: "が" }
@@ -687,6 +688,121 @@ diff:
     counts_by_kind: {}
     ops: ["match", "match", "match", "match"]
 
+  - name: "midpoint rounding half-up 0.0128"
+    expected_text: "かあああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ"
+    actual_text: "があああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ"
+    match: false
+    mora_error_rate: 0.0128
+    counts_by_kind: { voicing: 1, vowel_length_shortened: 2 }
+
+  - name: "long vowel variant requires matching preceding vowel ka- vs kou"
+    expected_text: "かー"
+    actual_text: "こう"
+    allow_long_vowel_variants: true
+    match: false
+    mora_error_rate: 0.65
+    counts_by_kind: { substitution: 1, vowel_length_confused: 1 }
+    ops: ["substitute", "substitute"]
+    op_details:
+      - { op: "substitute", expected: "か", actual: "こ", kind: "substitution", cost: 0.75, expected_index: 0, actual_index: 0 }
+      - { op: "substitute", expected: "ー", actual: "う", kind: "vowel_length_confused", cost: 0.55, expected_index: 1, actual_index: 1 }
+
+  - name: "long vowel variant requires matching preceding vowel kai vs kee"
+    expected_text: "かい"
+    actual_text: "けえ"
+    allow_long_vowel_variants: true
+    match: false
+    mora_error_rate: 0.875
+    counts_by_kind: { substitution: 2 }
+    ops: ["substitute", "substitute"]
+    op_details:
+      - { op: "substitute", expected: "か", actual: "け", kind: "substitution", cost: 0.75, expected_index: 0, actual_index: 0 }
+      - { op: "substitute", expected: "い", actual: "え", kind: "substitution", cost: 1.0, expected_index: 1, actual_index: 1 }
+
+  - name: "cross-script kata nu vs hira me not visual confusable"
+    expected_text: "ヌ"
+    actual_text: "め"
+    match: false
+    mora_error_rate: 1.0
+    counts_by_kind: { substitution: 1 }
+    ops: ["substitute"]
+    op_details:
+      - { op: "substitute", expected: "ヌ", actual: "め", kind: "substitution", cost: 1.0, expected_index: 0, actual_index: 0 }
+
+  - name: "cross-script kata shi vs hira tsu not visual confusable"
+    expected_text: "シ"
+    actual_text: "つ"
+    match: false
+    mora_error_rate: 1.0
+    counts_by_kind: { substitution: 1 }
+    ops: ["substitute"]
+    op_details:
+      - { op: "substitute", expected: "シ", actual: "つ", kind: "substitution", cost: 1.0, expected_index: 0, actual_index: 0 }
+
+  - name: "empty expected vs non-empty actual"
+    expected_text: ""
+    actual_text: "あい"
+    match: false
+    mora_error_rate: 2.0
+    counts_by_kind: { mora_added: 2 }
+    ops: ["extra", "extra"]
+    op_details:
+      - { op: "extra", expected: null, actual: "あ", kind: "mora_added", cost: 1.0, expected_index: null, actual_index: 0 }
+      - { op: "extra", expected: null, actual: "い", kind: "mora_added", cost: 1.0, expected_index: null, actual_index: 1 }
+
+  - name: "non-empty expected vs empty actual"
+    expected_text: "あい"
+    actual_text: ""
+    match: false
+    mora_error_rate: 1.0
+    counts_by_kind: { mora_dropped: 2 }
+    ops: ["missing", "missing"]
+    op_details:
+      - { op: "missing", expected: "あ", actual: null, kind: "mora_dropped", cost: 1.0, expected_index: 0, actual_index: null }
+      - { op: "missing", expected: "い", actual: null, kind: "mora_dropped", cost: 1.0, expected_index: 1, actual_index: null }
+
+  - name: "katakana particle ha allowed as wa"
+    expected_text: "ハ"
+    actual_text: "ワ"
+    particles: [0]
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match"]
+    op_details:
+      - { op: "match", expected: "ハ", actual: "ワ", kind: null, cost: 0.0, expected_index: 0, actual_index: 0 }
+
+  - name: "katakana particle he allowed as e"
+    expected_text: "ヘ"
+    actual_text: "エ"
+    particles: [0]
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match"]
+
+  - name: "katakana particle wo allowed as o"
+    expected_text: "ヲ"
+    actual_text: "オ"
+    particles: [0]
+    match: true
+    mora_error_rate: 0.0
+    counts_by_kind: {}
+    ops: ["match"]
+
+  - name: "voicing and sokuon dropped with full op details"
+    expected_text: "がっこう"
+    actual_text: "かこう"
+    match: false
+    mora_error_rate: 0.3875
+    counts_by_kind: { voicing: 1, sokuon_dropped: 1 }
+    ops: ["substitute", "missing", "match", "match"]
+    op_details:
+      - { op: "substitute", expected: "が", actual: "か", kind: "voicing", cost: 0.55, expected_index: 0, actual_index: 0 }
+      - { op: "missing", expected: "っ", actual: null, kind: "sokuon_dropped", cost: 1.0, expected_index: 1, actual_index: null }
+      - { op: "match", expected: "こ", actual: "こ", kind: null, cost: 0.0, expected_index: 2, actual_index: 1 }
+      - { op: "match", expected: "う", actual: "う", kind: null, cost: 0.0, expected_index: 3, actual_index: 2 }
+
 confusables:
   - { unit: "ぬ", kind: "visual", includes: ["め"] }
   - { unit: "わ", kind: "visual", includes: ["れ", "ね"] }
@@ -697,16 +813,22 @@ confusables:
   - { unit: "か", kind: "voicing", exact: ["が"] }
   - { unit: "う", kind: "voicing", exact: ["ゔ"] }
   - { unit: "は", kind: "handakuten", exact: ["ぱ"] }
+  - { unit: "ば", kind: "bp", exact: ["ぱ"] }
+  - { unit: "パ", kind: "bp", exact: ["バ"] }
+  - { unit: "か", kind: "bp", exact: [] }
+  - { unit: "きゃ", kind: "visual", exact: [] }
+  - { unit: "シャ", kind: "visual", exact: [] }
+  - { unit: "ティ", kind: "visual", exact: [] }
   - { unit: "ば", kind: "phonetic", includes: ["は", "ぱ"] }
   - { unit: "じ", kind: "phonetic", includes: ["し", "ぢ"] }
   - { unit: "は", kind: "all", includes: ["ば", "ぱ", "ほ", "わ"] }
 
 distractors:
-  - { word: "がっこう", count: 3, seed: 42 }
-  - { word: "コーヒー", count: 4, seed: 100 }
-  - { word: "しんぶん", count: 3, seed: 7 }
-  - { word: "ぬこ", count: 3, seed: 123 }
-  - { word: "あ", count: 3, seed: 1 }
-  - { word: "パーティー", count: 3, seed: 99 }
-  - { word: "わたし", count: 5, seed: 2027 }
-  - { word: "", count: 3, seed: 42 }
+  - { word: "がっこう", count: 3, seed: 42, expected: ["っがこう", "がっごう", "がっこお"] }
+  - { word: "コーヒー", count: 4, seed: 100, expected: ["コヒーー", "ーコヒー", "コービー", "ゴーヒー"] }
+  - { word: "しんぶん", count: 3, seed: 7, expected: ["しんぶ", "しぶんん", "つんぶん"] }
+  - { word: "ぬこ", count: 3, seed: 123, expected: ["ぬこお", "ぬうこ", "こぬ"] }
+  - { word: "あ", count: 3, seed: 1, expected: ["く", "い", "き"] }
+  - { word: "パーティー", count: 3, seed: 99, expected: ["バーティー", "パーティ", "パーーティ"] }
+  - { word: "わたし", count: 5, seed: 2027, expected: ["ねたし", "わたち", "わたつ", "わだし", "わたじ"] }
+  - { word: "", count: 3, seed: 42, expected: [] }

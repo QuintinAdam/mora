@@ -5,6 +5,7 @@ import {
   FALLBACK_HIRA,
   FALLBACK_KATA,
   HATSUON,
+  LONG_VOWEL_FOLLOWERS,
   PHONETIC_EXTRA_MAP_HIRA,
   PHONETIC_EXTRA_MAP_KATA,
   SOKUON,
@@ -14,6 +15,7 @@ import {
   VISUAL_MAP_HIRA,
   VISUAL_MAP_KATA,
   bpPairUnit,
+  consonantOf,
   handakutenPairUnit,
   scriptOf,
   segmentUnits,
@@ -22,7 +24,9 @@ import {
   vowelOf,
 } from "./tables.js";
 
-export type ConfusableKind = "visual" | "voicing" | "handakuten" | "phonetic" | "all";
+export type ConfusableKind = "visual" | "voicing" | "handakuten" | "bp" | "phonetic" | "all";
+
+const SMALL_KA_KE = new Set(["ゕ", "ゖ", "ヵ", "ヶ"]);
 
 function utf8Bytes(str: string): number[] {
   const bytes: number[] = [];
@@ -74,17 +78,16 @@ function mulberry32(seed: number): () => number {
 }
 
 function visualCandidates(unit: string): string[] {
-  if (!unit) return [];
+  if (!unit || unit.length !== 1) return [];
   const kata = VISUAL_MAP_KATA[unit];
   if (kata) return [...kata];
   const hira = VISUAL_MAP_HIRA[unit];
   if (hira) return [...hira];
-  if (unit.length === 2) {
-    const lead = unit[0]!;
-    const tail = unit[1]!;
-    return visualCandidates(lead).map((c) => `${c}${tail}`);
-  }
   return [];
+}
+
+function isVowelStartingUnit(unit: string): boolean {
+  return consonantOf(unit) === "";
 }
 
 function voicingCandidates(unit: string): string[] {
@@ -125,27 +128,30 @@ function dedupe(items: string[], exclude?: string): string[] {
 }
 
 export function lookupConfusables(unit: string, kind: ConfusableKind = "all"): string[] {
-  if (!unit) return [];
   switch (kind) {
     case "visual":
-      return dedupe(visualCandidates(unit), unit);
+      return unit ? dedupe(visualCandidates(unit), unit) : [];
     case "voicing":
-      return dedupe(voicingCandidates(unit), unit);
+      return unit ? dedupe(voicingCandidates(unit), unit) : [];
     case "handakuten":
-      return dedupe(handakutenCandidates(unit), unit);
+      return unit ? dedupe(handakutenCandidates(unit), unit) : [];
+    case "bp":
+      return unit ? dedupe(bpCandidates(unit), unit) : [];
     case "phonetic":
-      return phoneticCandidates(unit);
+      return unit ? phoneticCandidates(unit) : [];
     case "all":
-      return dedupe(
-        [
-          ...voicingCandidates(unit),
-          ...handakutenCandidates(unit),
-          ...bpCandidates(unit),
-          ...visualCandidates(unit),
-          ...phoneticCandidates(unit),
-        ],
-        unit,
-      );
+      return unit
+        ? dedupe(
+            [
+              ...voicingCandidates(unit),
+              ...handakutenCandidates(unit),
+              ...bpCandidates(unit),
+              ...visualCandidates(unit),
+              ...phoneticCandidates(unit),
+            ],
+            unit,
+          )
+        : [];
     default:
       throw new RangeError(`Unknown confusable kind: ${String(kind)}`);
   }
@@ -157,6 +163,13 @@ export interface DistractorOptions {
 }
 
 export function generateDistractors(word: string, options: DistractorOptions = {}): string[] {
+  if (
+    options.seed !== undefined &&
+    (typeof options.seed !== "number" || !Number.isFinite(options.seed))
+  ) {
+    throw new RangeError(`seed must be a finite number (got ${String(options.seed)})`);
+  }
+
   const count = options.count ?? 3;
   if (!word || count <= 0) return [];
 
@@ -164,7 +177,9 @@ export function generateDistractors(word: string, options: DistractorOptions = {
   if (units.length === 0) return [];
 
   const normalizedWord = units.join("");
-  const kata = scriptOf(normalizedWord) === "kata";
+  const script = scriptOf(normalizedWord);
+  const kata = script === "kata";
+  const skipUToVu = script === "hira" && !normalizedWord.includes("ゔ");
   const candidates: string[] = [];
   const seen = new Set<string>();
 
@@ -179,6 +194,7 @@ export function generateDistractors(word: string, options: DistractorOptions = {
     const u = units[i]!;
     for (const alt of [voicingPairUnit(u), handakutenPairUnit(u), bpPairUnit(u)]) {
       if (!alt) continue;
+      if (skipUToVu && u.startsWith("う") && alt.startsWith("ゔ")) continue;
       const copy = [...units];
       copy[i] = alt;
       add(copy.join(""));
@@ -205,9 +221,14 @@ export function generateDistractors(word: string, options: DistractorOptions = {
       const copy = [...units];
       copy.splice(i, 1);
       add(copy.join(""));
-    } else if (!SPECIAL_DEPENDENT.has(u)) {
+    } else if (!SPECIAL_DEPENDENT.has(u) && !SMALL_KA_KE.has(u)) {
       const v = vowelOf(u);
-      if (v) {
+      const nextU = units[i + 1];
+      const alreadyLengthened =
+        nextU !== undefined &&
+        (SPECIAL_DEPENDENT.has(nextU) ||
+          (v !== null && LONG_VOWEL_FOLLOWERS[v].includes(toHiragana(nextU))));
+      if (v && !alreadyLengthened) {
         const ins = kata ? CHOUON : v;
         const copy = [...units];
         copy.splice(i + 1, 0, ins);
@@ -234,7 +255,9 @@ export function generateDistractors(word: string, options: DistractorOptions = {
 
   // 5. Phonetic confusables & adjacent swap
   for (let i = 0; i < units.length; i += 1) {
-    for (const alt of phoneticCandidates(units[i]!)) {
+    const u = units[i]!;
+    for (const alt of phoneticCandidates(u)) {
+      if (skipUToVu && u.startsWith("う") && alt.startsWith("ゔ")) continue;
       const copy = [...units];
       copy[i] = alt;
       add(copy.join(""));
@@ -243,6 +266,13 @@ export function generateDistractors(word: string, options: DistractorOptions = {
 
   for (let i = 0; i < units.length - 1; i += 1) {
     if (units[i] === units[i + 1]) continue;
+    // Avoid placing sokuon (っ/ッ) immediately before a vowel-starting unit (e.g. "がこっう")
+    if (SOKUON.has(units[i]!) && i + 2 < units.length && isVowelStartingUnit(units[i + 2]!)) {
+      continue;
+    }
+    if (SOKUON.has(units[i + 1]!) && isVowelStartingUnit(units[i]!)) {
+      continue;
+    }
     const copy = [...units];
     const tmp = copy[i]!;
     copy[i] = copy[i + 1]!;

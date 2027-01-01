@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # frozen_string_literal: true
 
+require "set"
 require_relative "kana/version"
 require_relative "kana/tables"
 require_relative "kana/romaji"
@@ -36,6 +37,9 @@ module Mora
         }
       end
     end
+
+    CHUNKS_UNSET = Object.new.freeze
+    private_constant :CHUNKS_UNSET
 
     module_function
 
@@ -80,14 +84,26 @@ module Mora
     end
 
     def long_vowels(text, starts: [], pos: [])
-      unit_list = Tables.units(text)
-      return [] if unit_list.length < 2
+      norm_starts = Array(starts).map do |s|
+        unless s.is_a?(Integer) && s >= 0
+          raise ArgumentError, "starts entries must be non-negative integers (got #{s.inspect})"
+        end
 
-      norm_starts = Array(starts).map(&:to_i)
+        s
+      end
       norm_pos = Array(pos).map(&:to_s)
       norm_starts = [0] if norm_starts.empty? && !norm_pos.empty?
 
-      boundary_set = norm_starts.reject { |idx| idx <= 0 }
+      pairs = norm_starts.each_with_index
+                         .map { |s, idx| [s, norm_pos[idx].to_s] }
+                         .sort_by.with_index { |(s, _), idx| [s, idx] }
+      sorted_starts = pairs.map(&:first)
+      sorted_pos = pairs.map(&:last)
+
+      unit_list = Tables.units(text)
+      return [] if unit_list.length < 2
+
+      boundary_set = Set.new(sorted_starts.select { |idx| idx > 0 })
       results = []
 
       unit_list.each_with_index do |unit, i|
@@ -106,13 +122,13 @@ module Mora
                   end
         next unless is_long
 
-        if !norm_pos.empty? && !norm_starts.empty?
-          norm_starts.each_with_index do |s, idx|
-            next_s = idx + 1 < norm_starts.length ? norm_starts[idx + 1] : unit_list.length
+        if !norm_pos.empty? && !sorted_starts.empty?
+          sorted_starts.each_with_index do |s, idx|
+            next_s = idx + 1 < sorted_starts.length ? sorted_starts[idx + 1] : unit_list.length
             next unless i >= s && i < next_s
 
             morph_end = next_s - 1
-            m_pos = norm_pos[idx].to_s
+            m_pos = sorted_pos[idx]
             if i == morph_end
               skip = (h == "う" && Tables::GODAN_U_POS_PATTERNS.any? { |pat| m_pos.include?(pat) }) ||
                      (h == "い" && Tables::I_ADJ_POS_PATTERNS.any? { |pat| m_pos.include?(pat) })
@@ -141,9 +157,21 @@ module Mora
       }.freeze
     end
 
-    def chunks(text, size = nil, max_mora: 2)
-      limit = size.nil? ? max_mora : size
-      raise ArgumentError, "max_mora must be >= 1" if limit < 1
+    def chunks(text, size = CHUNKS_UNSET, max_mora: CHUNKS_UNSET)
+      if !size.equal?(CHUNKS_UNSET) && !max_mora.equal?(CHUNKS_UNSET)
+        raise ArgumentError, "pass either positional size or max_mora:, not both"
+      end
+
+      limit = if !size.equal?(CHUNKS_UNSET)
+                size
+              elsif !max_mora.equal?(CHUNKS_UNSET)
+                max_mora
+              else
+                2
+              end
+      unless limit.is_a?(Integer) && limit >= 1
+        raise ArgumentError, "max_mora must be an integer >= 1 (got #{limit.inspect})"
+      end
 
       unit_list = Tables.units(text)
       return [] if unit_list.empty?
@@ -173,10 +201,11 @@ module Mora
     end
 
     def analyze(text)
-      str = text.to_s
-      unit_list = units(str).freeze
+      raw = text.to_s
+      str = raw.frozen? ? raw : raw.dup.freeze
+      unit_list = units(str).map(&:freeze).freeze
       Analysis.new(
-        text: str.freeze,
+        text: str,
         units: unit_list,
         mora_count: unit_list.length,
         script: script_of(str).freeze,
@@ -185,7 +214,7 @@ module Mora
         romaji: romaji(str).freeze,
         long_vowels: long_vowels(str).freeze,
         features: features(str),
-        chunks: chunks(str).freeze
+        chunks: chunks(str).map(&:freeze).freeze
       )
     end
 

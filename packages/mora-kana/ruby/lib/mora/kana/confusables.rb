@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: MIT
 # frozen_string_literal: true
 
+require "set"
 require_relative "tables"
 
 module Mora
   module Kana
     module Confusables
       MASK32 = 0xFFFFFFFF
+      SMALL_KA_KE = Set["ゕ", "ゖ", "ヵ", "ヶ"].freeze
 
       def self.fnv1a_32(str)
         h = 0x811c9dc5
@@ -33,15 +35,12 @@ module Mora
       end
 
       def self.visual_candidates(unit)
-        return [] if unit.nil? || unit.empty?
+        return [] if unit.nil? || unit.length != 1
 
         if Tables::VISUAL_MAP_KATA.key?(unit)
           Tables::VISUAL_MAP_KATA[unit].dup
         elsif Tables::VISUAL_MAP_HIRA.key?(unit)
           Tables::VISUAL_MAP_HIRA[unit].dup
-        elsif unit.length == 2
-          lead_cands = visual_candidates(unit[0])
-          lead_cands.map { |c| "#{c}#{unit[1]}" }
         else
           []
         end
@@ -74,10 +73,22 @@ module Mora
         out.uniq.reject { |c| c == unit }
       end
 
+      def self.vowel_starting_unit?(unit)
+        Tables.consonant_of(unit) == ""
+      end
+
       def self.lookup(unit, kind: :all)
-        return [] if unit.nil? || unit.empty?
+        unless kind.is_a?(Symbol) || kind.is_a?(String)
+          raise ArgumentError, "Unknown confusable kind: #{kind.inspect}"
+        end
 
         mode = kind.to_sym
+        unless %i[visual voicing handakuten bp phonetic all].include?(mode)
+          raise ArgumentError, "Unknown confusable kind: #{kind.inspect}"
+        end
+
+        return [] if unit.nil? || unit.empty?
+
         case mode
         when :visual
           visual_candidates(unit).reject { |c| c == unit }.uniq
@@ -85,6 +96,8 @@ module Mora
           voicing_candidates(unit).reject { |c| c == unit }.uniq
         when :handakuten
           handakuten_candidates(unit).reject { |c| c == unit }.uniq
+        when :bp
+          bp_candidates(unit).reject { |c| c == unit }.uniq
         when :phonetic
           phonetic_candidates(unit)
         when :all
@@ -95,19 +108,23 @@ module Mora
           visual_candidates(unit).each { |c| out << c }
           phonetic_candidates(unit).each { |c| out << c }
           out.uniq.reject { |c| c == unit }
-        else
-          raise ArgumentError, "Unknown confusable kind: #{kind.inspect}"
         end
       end
 
       def self.distractors(word, count: 3, seed: nil)
+        if !seed.nil? && !(seed.is_a?(Integer) || (seed.is_a?(Float) && seed.finite?))
+          raise ArgumentError, "seed must be a finite number (got #{seed.inspect})"
+        end
+
         return [] if word.nil? || count <= 0
 
         units = Tables.units(word)
         return [] if units.empty?
 
         normalized_word = units.join
-        kata = Tables.script_of(normalized_word) == "kata"
+        script = Tables.script_of(normalized_word)
+        kata = script == "kata"
+        skip_u_to_vu = script == "hira" && !normalized_word.include?("ゔ")
         candidates = []
 
         add = lambda do |val|
@@ -122,6 +139,8 @@ module Mora
             Tables.handakuten_pair_unit(u),
             Tables.bp_pair_unit(u)
           ].compact.each do |alt|
+            next if skip_u_to_vu && u.start_with?("う") && alt.start_with?("ゔ")
+
             copy = units.dup
             copy[i] = alt
             add.call(copy.join)
@@ -147,9 +166,14 @@ module Mora
             copy = units.dup
             copy.delete_at(i)
             add.call(copy.join)
-          elsif !Tables::SPECIAL_DEPENDENT.include?(u)
+          elsif !Tables::SPECIAL_DEPENDENT.include?(u) && !SMALL_KA_KE.include?(u)
             v = Tables.vowel_of(u)
-            if v
+            next_u = units[i + 1]
+            already_lengthened = next_u && (
+              Tables::SPECIAL_DEPENDENT.include?(next_u) ||
+              (v && Tables::LONG_VOWEL_FOLLOWERS[v]&.include?(Tables.to_hiragana(next_u)))
+            )
+            if v && !already_lengthened
               ins = kata ? Tables::CHOUON : v
               copy = units.dup
               copy.insert(i + 1, ins)
@@ -176,6 +200,8 @@ module Mora
         # 5. Phonetic confusables & adjacent swap
         units.each_with_index do |u, i|
           phonetic_candidates(u).each do |alt|
+            next if skip_u_to_vu && u.start_with?("う") && alt.start_with?("ゔ")
+
             copy = units.dup
             copy[i] = alt
             add.call(copy.join)
@@ -184,6 +210,9 @@ module Mora
 
         (0...(units.length - 1)).each do |i|
           next if units[i] == units[i + 1]
+          # Avoid placing sokuon (っ/ッ) immediately before a vowel-starting unit (e.g. "がこっう")
+          next if Tables::SOKUON.include?(units[i]) && i + 2 < units.length && vowel_starting_unit?(units[i + 2])
+          next if Tables::SOKUON.include?(units[i + 1]) && vowel_starting_unit?(units[i])
 
           copy = units.dup
           copy[i], copy[i + 1] = copy[i + 1], copy[i]

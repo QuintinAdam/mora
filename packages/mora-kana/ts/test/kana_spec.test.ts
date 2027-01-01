@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
   type ConfusableKind,
+  DiffResult,
   type LongVowelMode,
   analyze,
   chunks,
@@ -24,6 +25,7 @@ import {
   units,
   vowelOf,
 } from "../src/index.js";
+import { consonantOf } from "../src/tables.js";
 
 const specPath = resolve(import.meta.dirname, "../../../../spec/kana_cases.yaml");
 const SPEC = parse(readFileSync(specPath, "utf8")) as {
@@ -48,7 +50,16 @@ const SPEC = parse(readFileSync(specPath, "utf8")) as {
     match: boolean;
     mora_error_rate: number;
     counts_by_kind: Record<string, number>;
-    ops: string[];
+    ops?: string[];
+    op_details?: Array<{
+      op: string;
+      expected: string | null;
+      actual: string | null;
+      kind: string | null;
+      cost: number;
+      expected_index: number | null;
+      actual_index: number | null;
+    }>;
     html_contains?: string[];
   }>;
   confusables: Array<{
@@ -57,7 +68,7 @@ const SPEC = parse(readFileSync(specPath, "utf8")) as {
     exact?: string[];
     includes?: string[];
   }>;
-  distractors: Array<{ word: string; count: number; seed: number }>;
+  distractors: Array<{ word: string; count: number; seed: number; expected: string[] }>;
 };
 
 describe("mora-kana shared spec parity", () => {
@@ -173,12 +184,26 @@ describe("mora-kana shared spec parity", () => {
       });
 
       expect(res.match, `${tc.name}: match`).toBe(tc.match);
-      expect(res.moraErrorRate, `${tc.name}: moraErrorRate`).toBeCloseTo(tc.mora_error_rate, 4);
+      expect(res.moraErrorRate, `${tc.name}: moraErrorRate`).toBe(tc.mora_error_rate);
       expect(res.countsByKind, `${tc.name}: countsByKind`).toEqual(tc.counts_by_kind);
-      expect(
-        res.ops.map((o) => o.op),
-        `${tc.name}: ops`,
-      ).toEqual(tc.ops);
+      if (tc.ops) {
+        expect(
+          res.ops.map((o) => o.op),
+          `${tc.name}: ops`,
+        ).toEqual(tc.ops);
+      }
+      if (tc.op_details) {
+        const expectedDetails = tc.op_details.map((d) => ({
+          op: d.op,
+          expected: d.expected,
+          actual: d.actual,
+          kind: d.kind,
+          cost: d.cost,
+          expectedIndex: d.expected_index,
+          actualIndex: d.actual_index,
+        }));
+        expect(res.ops, `${tc.name}: op_details`).toEqual(expectedDetails);
+      }
 
       const json = res.toJSON();
       expect(json.match).toBe(tc.match);
@@ -213,6 +238,7 @@ describe("mora-kana shared spec parity", () => {
       const d1 = distractors(tc.word, { count: tc.count, seed: tc.seed });
       const d2 = distractors(tc.word, { count: tc.count, seed: tc.seed });
       expect(d1).toEqual(d2);
+      expect(d1, `distractors(${JSON.stringify(tc.word)})`).toEqual(tc.expected);
       if (tc.word.length === 0) {
         expect(d1).toEqual([]);
       } else {
@@ -241,6 +267,81 @@ describe("mora-kana shared spec parity", () => {
 
     expect(escapeHtml(`<script a="1" b='2'>&</script>`)).toBe(
       "&lt;script a=&quot;1&quot; b=&#39;2&#39;&gt;&amp;&lt;/script&gt;",
+    );
+
+    const res = new DiffResult({
+      expected: `<a "1">`,
+      actual: `'b'&c`,
+      ops: [
+        {
+          op: "substitute",
+          expected: `<a "1">`,
+          actual: `'b'&c`,
+          kind: "x<y" as never,
+          cost: 1.0,
+          expectedIndex: 0,
+          actualIndex: 0,
+        },
+      ],
+      moraErrorRate: 1.0,
+      countsByKind: { "x<y": 1 },
+    });
+    const html = res.toHtml();
+    expect(html).toContain('data-expected="&lt;a &quot;1&quot;&gt;"');
+    expect(html).toContain('data-kind="x&lt;y"');
+    expect(html).toContain(">&#39;b&#39;&amp;c</span>");
+  });
+
+  it("validates invalid inputs", () => {
+    for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() => chunks("がっこう", bad)).toThrow(RangeError);
+    }
+
+    for (const bad of ["invalid", null, 123] as unknown[]) {
+      expect(() => romaji("あ", { longVowels: bad as LongVowelMode })).toThrow(RangeError);
+      expect(() => confusables("ば", bad as ConfusableKind)).toThrow(RangeError);
+      expect(() => confusables("", bad as ConfusableKind)).toThrow(RangeError);
+    }
+
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() => distractors("はし", { seed: bad })).toThrow(RangeError);
+      expect(() => distractors("はし", { count: 0, seed: bad })).toThrow(RangeError);
+    }
+
+    for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => longVowels("あ", { starts: [bad] })).toThrow(RangeError);
+    }
+  });
+
+  it("handles unsorted starts in longVowels without misaligning pos", () => {
+    expect(longVowels("いいおもう", { starts: [2, 0], pos: ["v5u", "adj-i"] })).toEqual([]);
+  });
+
+  it("handles small ka/ke consonants and guards invalid distractor candidates", () => {
+    for (const ch of ["ゕ", "ゖ", "ヵ", "ヶ"]) {
+      expect(consonantOf(ch)).toBe("k");
+    }
+    const forbidden = [
+      "がっこおう",
+      "コーーヒー",
+      "ゕあ",
+      "ゖえ",
+      "ヵー",
+      "ヶー",
+      "がこっう",
+      "さゃ",
+      "ツャ",
+      "ソャ",
+    ];
+    for (const word of ["がっこう", "コーヒー", "パーティー", "ゕ", "ゖ", "ヵ", "ヶ", "う"]) {
+      const pool = distractors(word, { count: 100, seed: 42 });
+      for (const bad of forbidden) {
+        expect(pool, `distractors(${word})`).not.toContain(bad);
+      }
+      expect(pool.some((w) => w.includes("ゔ"))).toBe(false);
+    }
+    expect(distractors("ゔぁう", { count: 100, seed: 42 }).some((w) => w.includes("ゔぁゔ"))).toBe(
+      true,
     );
   });
 });

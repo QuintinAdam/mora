@@ -23,6 +23,7 @@ const BASE: Record<string, string> = {
   ゔ: "vu",
   ぁ: "a", ぃ: "i", ぅ: "u", ぇ: "e", ぉ: "o",
   ゃ: "ya", ゅ: "yu", ょ: "yo", ゎ: "wa",
+  ゕ: "ka", ゖ: "ke",
 };
 
 const DIGRAPHS: Record<string, string> = {

@@ -98,6 +98,7 @@ export const CONSONANT_BY_CHAR: Record<string, string> = {
   ら: "r", り: "r", る: "r", れ: "r", ろ: "r",
   わ: "w", ゐ: "", ゑ: "", を: "",
   ゔ: "v",
+  ゕ: "k", ゖ: "k",
 };
 
 export const PARTICLE_READINGS: Record<string, string> = {
@@ -349,7 +350,5 @@ export function isVisualConfusable(a: string, b: string): boolean {
   if (!a || !b || a === b) return false;
   if (VISUAL_MAP_KATA[a]?.includes(b)) return true;
   if (VISUAL_MAP_HIRA[a]?.includes(b)) return true;
-  const ha = toHiragana(a);
-  const hb = toHiragana(b);
-  return Boolean(VISUAL_MAP_HIRA[ha]?.includes(hb));
+  return false;
 }

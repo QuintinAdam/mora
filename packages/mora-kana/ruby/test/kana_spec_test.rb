@@ -130,9 +130,13 @@ class MoraKanaSpecTest < Minitest::Test
       )
 
       assert_equal tc["match"], res.match?, "#{label}: match?"
-      assert_in_delta tc["mora_error_rate"], res.mora_error_rate, 0.0001, "#{label}: mora_error_rate"
+      assert_equal tc["mora_error_rate"], res.mora_error_rate, "#{label}: mora_error_rate"
       assert_equal tc["counts_by_kind"], res.counts_by_kind, "#{label}: counts_by_kind"
-      assert_equal tc["ops"], res.ops.map { |o| o[:op] }, "#{label}: ops"
+      assert_equal tc["ops"], res.ops.map { |o| o[:op] }, "#{label}: ops" if tc.key?("ops")
+      if tc.key?("op_details")
+        expected_details = tc["op_details"].map { |d| d.transform_keys(&:to_sym) }
+        assert_equal expected_details, res.ops, "#{label}: op_details"
+      end
 
       h = res.to_h
       assert_equal tc["match"], h[:match], "#{label}: to_h[:match]"
@@ -168,6 +172,7 @@ class MoraKanaSpecTest < Minitest::Test
       d1 = Mora::Kana.distractors(tc["word"], count: tc["count"], seed: tc["seed"])
       d2 = Mora::Kana.distractors(tc["word"], count: tc["count"], seed: tc["seed"])
       assert_equal d1, d2, "distractors should be deterministic for #{tc['word'].inspect}"
+      assert_equal tc["expected"], d1, "distractors expected parity for #{tc['word'].inspect}"
       if tc["word"].empty?
         assert_equal [], d1
       else
@@ -199,5 +204,106 @@ class MoraKanaSpecTest < Minitest::Test
   def test_escape_html
     escaped = Mora::Kana::Diff.escape_html(%(<script a="1" b='2'>&</script>))
     assert_equal "&lt;script a=&quot;1&quot; b=&#39;2&#39;&gt;&amp;&lt;/script&gt;", escaped
+
+    res = Mora::Kana::DiffResult.new(
+      expected: %(<a "1">),
+      actual: %('b'&c),
+      ops: [
+        { op: "substitute", expected: %(<a "1">), actual: %('b'&c), kind: "x<y", cost: 1.0, expected_index: 0, actual_index: 0 }
+      ],
+      mora_error_rate: 1.0,
+      counts_by_kind: { "x<y" => 1 }
+    )
+    html = res.to_html
+    assert_includes html, 'data-expected="&lt;a &quot;1&quot;&gt;"'
+    assert_includes html, 'data-kind="x&lt;y"'
+    assert_includes html, ">&#39;b&#39;&amp;c</span>"
+  end
+
+  def test_validation_errors
+    [0, -1, 1.5, Float::NAN, Float::INFINITY, nil, "2"].each do |bad|
+      assert_raises(ArgumentError, "chunks(#{bad.inspect})") { Mora::Kana.chunks("がっこう", bad) }
+      assert_raises(ArgumentError, "chunks(max_mora: #{bad.inspect})") { Mora::Kana.chunks("がっこう", max_mora: bad) }
+    end
+    assert_raises(ArgumentError) { Mora::Kana.chunks("がっこう", 2, max_mora: 2) }
+
+    [:invalid, "invalid", nil, 123].each do |bad|
+      assert_raises(ArgumentError, "romaji(#{bad.inspect})") { Mora::Kana.romaji("あ", long_vowels: bad) }
+      assert_raises(ArgumentError, "confusables(#{bad.inspect})") { Mora::Kana.confusables("ば", kind: bad) }
+      assert_raises(ArgumentError, "confusables empty(#{bad.inspect})") { Mora::Kana.confusables("", kind: bad) }
+    end
+
+    [Float::NAN, Float::INFINITY, -Float::INFINITY, "abc"].each do |bad|
+      assert_raises(ArgumentError, "distractors(seed: #{bad.inspect})") { Mora::Kana.distractors("はし", seed: bad) }
+      assert_raises(ArgumentError, "distractors count 0(seed: #{bad.inspect})") { Mora::Kana.distractors("はし", count: 0, seed: bad) }
+    end
+
+    [-1, 1.5, Float::NAN, Float::INFINITY, "0"].each do |bad|
+      assert_raises(ArgumentError, "long_vowels(starts: [#{bad.inspect}])") { Mora::Kana.long_vowels("あ", starts: [bad]) }
+    end
+  end
+
+  def test_long_vowels_unsorted_starts
+    assert_equal [], Mora::Kana.long_vowels("いいおもう", starts: [2, 0], pos: %w[v5u adj-i])
+  end
+
+  def test_small_ka_ke_consonants_and_distractors
+    %w[ゕ ゖ ヵ ヶ].each do |ch|
+      assert_equal "k", Mora::Kana::Tables.consonant_of(ch)
+    end
+    forbidden = %w[がっこおう コーーヒー ゕあ ゖえ ヵー ヶー がこっう さゃ ツャ ソャ]
+    %w[がっこう コーヒー パーティー ゕ ゖ ヵ ヶ う].each do |word|
+      pool = Mora::Kana.distractors(word, count: 100, seed: 42)
+      forbidden.each do |bad|
+        refute_includes pool, bad, "distractors(#{word.inspect}) must not include #{bad.inspect}"
+      end
+      refute pool.any? { |w| w.include?("ゔ") }, "distractors(#{word.inspect}) must not introduce ゔ"
+    end
+    assert Mora::Kana.distractors("ゔぁう", count: 100, seed: 42).any? { |w| w.include?("ゔぁゔ") }
+  end
+
+  def test_nested_immutability
+    assert Mora::Kana::Tables::VOWEL_ROWS.values.all?(&:frozen?)
+    assert Mora::Kana::Tables::LONG_VOWEL_FOLLOWERS.values.all?(&:frozen?)
+    assert Mora::Kana::Tables::VISUAL_GROUPS_HIRA.all?(&:frozen?)
+    assert Mora::Kana::Tables::VISUAL_GROUPS_KATA.all?(&:frozen?)
+    assert Mora::Kana::Tables::PHONETIC_EXTRA_HIRA.all?(&:frozen?)
+    assert Mora::Kana::Tables::PHONETIC_EXTRA_KATA.all? { |g| g.frozen? && g.all?(&:frozen?) }
+    assert Mora::Kana::Tables::DAKUTEN_CHARS.all?(&:frozen?)
+    assert Mora::Kana::Tables::HANDAKUTEN_CHARS.all?(&:frozen?)
+    assert Mora::Kana::Tables::FALLBACK_KATA.all?(&:frozen?)
+    assert Mora::Kana::Tables::SOKUON_FOLLOW_KATA.all?(&:frozen?)
+    assert Mora::Kana::Tables::DAKUTEN_PAIRS.all? { |k, v| k.frozen? && v.frozen? }
+
+    mutable_word = +"がっこう"
+    a = Mora::Kana.analyze(mutable_word)
+    refute mutable_word.frozen?
+    assert a.text.frozen?
+    assert a.units.frozen?
+    assert a.units.all?(&:frozen?)
+    assert a.script.frozen?
+    assert a.hiragana.frozen?
+    assert a.katakana.frozen?
+    assert a.romaji.frozen?
+    assert a.long_vowels.frozen?
+    assert a.features.frozen?
+    assert a.chunks.frozen?
+    assert a.chunks.all?(&:frozen?)
+
+    mutable_exp = +"パーティー"
+    mutable_act = +"パーディー"
+    d = Mora::Kana.diff(mutable_exp, mutable_act)
+    refute mutable_exp.frozen?
+    refute mutable_act.frozen?
+    assert d.frozen?
+    assert d.expected.frozen?
+    assert d.actual.frozen?
+    assert d.ops.frozen?
+    assert d.counts_by_kind.frozen?
+    assert d.counts_by_kind.keys.all?(&:frozen?)
+    d.ops.each do |entry|
+      assert entry.frozen?
+      entry.each_value { |v| assert v.frozen? if v.is_a?(String) }
+    end
   end
 end

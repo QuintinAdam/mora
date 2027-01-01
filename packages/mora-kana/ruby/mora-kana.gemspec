@@ -21,10 +21,13 @@ Gem::Specification.new do |spec|
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2.0"
 
-  spec.metadata["source_code_uri"] = spec.homepage
+  spec.metadata["homepage_uri"] = spec.homepage
+  spec.metadata["source_code_uri"] = "#{spec.homepage}/tree/main/packages/mora-kana/ruby"
   spec.metadata["bug_tracker_uri"] = "#{spec.homepage}/issues"
+  spec.metadata["documentation_uri"] = "#{spec.homepage}/blob/main/packages/mora-kana/ruby/README.md"
+  spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir.glob("{lib}/**/*.rb") + ["README.md"].select { |f| File.exist?(f) }
+  spec.files = Dir.glob("lib/**/*.rb") + ["LICENSE", "README.md"].select { |f| File.exist?(f) }
   spec.require_paths = ["lib"]
 end

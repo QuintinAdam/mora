@@ -96,7 +96,7 @@ export function toKatakana(text: string): string {
 }
 
 export function romaji(text: string, options: { longVowels?: LongVowelMode } = {}): string {
-  return transliterate(text, options.longVowels ?? "kana");
+  return transliterate(text, options.longVowels === undefined ? "kana" : options.longVowels);
 }
 
 export function scriptOf(text: string): ScriptKind {
@@ -118,16 +118,27 @@ export function vowelOf(unit: string): VowelKana | null {
 }
 
 export function longVowels(text: string, options: LongVowelOptions = {}): number[] {
-  const unitList = segmentUnits(text);
-  if (unitList.length < 2) return [];
-
-  let normStarts = options.starts ? [...options.starts] : [];
+  let normStarts = (options.starts ?? []).map((s) => {
+    if (!Number.isInteger(s) || s < 0) {
+      throw new RangeError(`starts entries must be non-negative integers (got ${String(s)})`);
+    }
+    return s;
+  });
   const normPos = options.pos ? [...options.pos] : [];
   if (normStarts.length === 0 && normPos.length > 0) {
     normStarts = [0];
   }
 
-  const boundarySet = new Set(normStarts.filter((idx) => idx > 0));
+  const pairs = normStarts
+    .map((s, idx) => ({ start: s, pos: normPos[idx] ?? "", idx }))
+    .sort((a, b) => a.start - b.start || a.idx - b.idx);
+  const sortedStarts = pairs.map((p) => p.start);
+  const sortedPos = pairs.map((p) => p.pos);
+
+  const unitList = segmentUnits(text);
+  if (unitList.length < 2) return [];
+
+  const boundarySet = new Set(sortedStarts.filter((idx) => idx > 0));
   const results: number[] = [];
 
   for (let i = 1; i < unitList.length; i += 1) {
@@ -140,13 +151,13 @@ export function longVowels(text: string, options: LongVowelOptions = {}): number
     let isLong = h === CHOUON ? true : LONG_VOWEL_FOLLOWERS[prevV].includes(h);
     if (!isLong) continue;
 
-    if (normPos.length > 0 && normStarts.length > 0) {
-      for (let idx = 0; idx < normStarts.length; idx += 1) {
-        const s = normStarts[idx]!;
-        const nextS = idx + 1 < normStarts.length ? normStarts[idx + 1]! : unitList.length;
+    if (normPos.length > 0 && sortedStarts.length > 0) {
+      for (let idx = 0; idx < sortedStarts.length; idx += 1) {
+        const s = sortedStarts[idx]!;
+        const nextS = idx + 1 < sortedStarts.length ? sortedStarts[idx + 1]! : unitList.length;
         if (i >= s && i < nextS) {
           const morphEnd = nextS - 1;
-          const mPos = normPos[idx] ?? "";
+          const mPos = sortedPos[idx] ?? "";
           if (i === morphEnd) {
             const skip =
               (h === "う" && GODAN_U_POS_PATTERNS.some((pat) => mPos.includes(pat))) ||
@@ -183,8 +194,8 @@ export function features(text: string): KanaFeatures {
 }
 
 export function chunks(text: string, maxMora = 2): string[] {
-  if (maxMora < 1) {
-    throw new RangeError("maxMora must be >= 1");
+  if (!Number.isInteger(maxMora) || maxMora < 1) {
+    throw new RangeError(`maxMora must be an integer >= 1 (got ${String(maxMora)})`);
   }
 
   const unitList = segmentUnits(text);
